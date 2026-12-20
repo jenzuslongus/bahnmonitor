@@ -1,0 +1,57 @@
+---
+title: "Daten & Methodik"
+pagetitle: "RB31-Monitor – Daten und Methodik"
+---
+
+```{r}
+source("_setup.R")
+```
+
+`r hinweis_testdaten()`
+
+# Daten & Methodik {.gross}
+
+## Woher die Daten kommen
+
+Ein Programm fragt alle 5 Minuten die Echtzeitdaten der DB InfraGO ab (Schnittstelle *OpenBoards* im DB API Marketplace). Erfasst werden alle Fahrten der RB31 an allen Halten zwischen Xanten und Duisburg Hbf: geplante Zeit, tatsächliche oder zuletzt prognostizierte Zeit, ausgefallene Halte, Ersatzverkehr und die von der DB gemeldeten Gründe.
+
+Bisher `r zahl(d$meta$abrufe)` Abrufe seit `r format(ymd_hms(d$meta$erster_abruf, quiet = TRUE), "%d.%m.%Y")`, davon `r zahl(d$meta$abrufe_fehler)` fehlgeschlagen. Archivierte Rohdateien: `r zahl(d$meta$rohdateien)`.
+
+## Wie gezählt wird
+
+- **Pünktlich** ist ein Zug, der sein Ziel mit weniger als 4 Minuten Verspätung erreicht. Das entspricht der Definition, die in NRW für den Nahverkehr gilt. Die DB selbst zählt bundesweit erst ab 6 Minuten als verspätet.
+- **Fahrgastsicht:** Grundlage sind alle geplanten Fahrten. Ein ausgefallener Zug zählt als unpünktlich, ebenso ein Zug, der nur einen Teil der Strecke fährt (zum Beispiel nur bis Moers).
+- **Offizielle Lesart:** Grundlage sind nur die Züge, die ihr Ziel erreicht haben. Ausfälle werden dabei getrennt erfasst.
+- Als Ist-Zeit gilt die von der DB als erfolgt gemeldete Zeit. Fehlt diese Meldung, gilt die letzte Prognose vor der Ankunft.
+- An Zwischenhalten wird die Abfahrt erfasst.
+- Eine Fahrt fließt erst in die Statistik ein, wenn ihre geplante Ankunft mehr als 3 Stunden zurückliegt.
+
+## Nachprüfbarkeit
+
+Jede Antwort der Schnittstelle wird unverändert und mit Abrufzeit gespeichert. Für jede gespeicherte Datei wird eine SHA-256-Prüfsumme in ein Verzeichnis geschrieben, das nur fortgeschrieben wird. Damit lässt sich jede Zahl auf dieser Seite bis zur Originalantwort der DB zurückverfolgen.
+
+## Downloads {#downloads}
+
+```{r}
+dl <- function(datei, text) htmltools::tags$li(htmltools::a(href = paste0("downloads/", datei), text))
+htmltools::tags$ul(
+  dl("fahrten.csv", "Alle Fahrten (CSV)"),
+  dl("halte.csv", "Alle Halte mit Soll- und Ist-Zeiten (CSV)"),
+  dl("gruende.csv", "Gemeldete Gründe und Hinweise (CSV)"),
+  dl("strecke.csv", "Halte der Strecke (CSV)"),
+  if (file.exists("downloads/MANIFEST.sha256")) dl("MANIFEST.sha256", "Prüfsummen der Rohdaten"),
+  dl("wochenbilanz.png", "Wochenbilanz als Bild zum Teilen")
+)
+```
+
+Die Daten stehen unter der Lizenz CC BY 4.0 (Quelle der Rohdaten: DB InfraGO AG, CC BY 4.0). Rohdateien auf Anfrage.
+
+## Wochenbilanz zum Teilen
+
+![](downloads/wochenbilanz.png){width=480 fig-alt="Wochenbilanz der RB31 als Grafik zum Teilen"}
+
+## Grenzen
+
+- Ersatzverkehr mit Bussen wird als Ausfall gezählt; die Verspätung des Busses wird nicht erfasst.
+- Die Zuordnung der Gründe zu Verantwortungsbereichen folgt den Angaben der DB und ist eine grobe Einordnung.
+- Die Daten der DB können lückenhaft sein. Fehlende Abrufe sind oben ausgewiesen.

@@ -1,0 +1,11 @@
+---
+title: "Impressum"
+---
+
+# Impressum {.gross}
+
+[NAME]  
+[ANSCHRIFT]  
+[E-MAIL]
+
+Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV: [NAME, ANSCHRIFT]

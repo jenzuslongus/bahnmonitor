@@ -1,0 +1,9 @@
+---
+title: "Datenschutz"
+---
+
+# Datenschutz {.gross}
+
+Diese Seite verwendet keine Cookies, kein Tracking und lädt keine Inhalte von fremden Servern (auch keine Schriftarten).
+
+Beim Aufruf speichert der Webserver technisch notwendige Zugriffsdaten (IP-Adresse, Zeitpunkt, aufgerufene Seite) in Protokolldateien. [DAUER DER SPEICHERUNG, HOSTER, VERANTWORTLICHE PERSON]

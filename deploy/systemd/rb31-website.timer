@@ -1,0 +1,9 @@
+[Unit]
+Description=RB31-Monitor: Website stündlich neu bauen
+
+[Timer]
+OnCalendar=*-*-* *:07:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

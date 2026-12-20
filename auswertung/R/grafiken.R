@@ -1,0 +1,416 @@
+# Grafiken für Website, Social Media und Shiny ----------------------------
+
+suppressPackageStartupMessages({
+  library(ggplot2)
+  library(scales)
+})
+
+TINTE <- "#16181D"
+GRAU <- "#5A5F6B"
+LINIE <- "#DAD8D0"
+GRUND <- "#FFFFFF"
+MONAT_KURZ <- c("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+monat_label <- function(x, jahr = TRUE) paste0(MONAT_KURZ[month(x)], if (jahr) paste0(" ", year(x)) else "")
+SKALA_SCHLECHT <- c("#FCEBD9", "#F6C08E", "#EC8A45", "#C55A1E", "#7E2E10")
+
+schrift <- function() {
+  ok <- tryCatch(any(grepl("^Inter$", systemfonts::system_fonts()$family)), error = function(e) FALSE)
+  if (ok) "Inter" else "sans"
+}
+SCHRIFT <- schrift()
+
+thema <- function(base = 13) {
+  theme_minimal(base_size = base, base_family = SCHRIFT) +
+    theme(
+      plot.background = element_rect(fill = GRUND, colour = NA),
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_line(colour = "#ECEAE3"),
+      axis.text = element_text(colour = GRAU),
+      axis.title = element_text(colour = GRAU, size = rel(0.9)),
+      plot.title = element_text(face = "bold", colour = TINTE, size = rel(1.3)),
+      plot.subtitle = element_text(colour = GRAU),
+      plot.caption = element_text(colour = GRAU, hjust = 0, size = rel(0.8)),
+      plot.title.position = "plot", plot.caption.position = "plot",
+      legend.position = "top", legend.justification = "left",
+      legend.title = element_blank(), legend.text = element_text(colour = TINTE),
+      plot.margin = margin(12, 16, 12, 12)
+    )
+}
+
+# 1 Waffel: 100 Punkte -----------------------------------------------------
+auf_100 <- function(counts) {
+  anteil <- counts / sum(counts) * 100
+  basis <- floor(anteil)
+  rest <- 100 - sum(basis)
+  if (rest > 0) basis[order(anteil - basis, decreasing = TRUE)[seq_len(rest)]] <-
+    basis[order(anteil - basis, decreasing = TRUE)[seq_len(rest)]] + 1
+  basis
+}
+
+grafik_waffel <- function(f, spalten = 10, hintergrund = GRUND, punkt = 1) {
+  k <- table(factor(auswertbar(f)$kat, levels = names(KATEGORIEN)))
+  n100 <- auf_100(as.numeric(k))
+  d <- data.frame(kat = factor(rep(names(KATEGORIEN), n100), levels = names(KATEGORIEN)))
+  d$i <- seq_len(nrow(d)) - 1
+  d$x <- d$i %% spalten
+  d$y <- -(d$i %/% spalten)
+  ggplot(d, aes(x, y, colour = kat)) +
+    geom_point(size = 9 * punkt) +
+    scale_colour_manual(values = FARBEN, labels = KATEGORIEN, drop = FALSE) +
+    coord_equal() +
+    theme_void(base_family = SCHRIFT) +
+    theme(legend.position = "none", plot.background = element_rect(fill = hintergrund, colour = NA))
+}
+
+# 2 Monatsverlauf ----------------------------------------------------------
+grafik_monate <- function(f, ziel = NA) {
+  d <- auswertbar(f) |>
+    mutate(monat = floor_date(datum, "month")) |>
+    group_by(monat) |>
+    summarise(p = mean(kat == "puenktlich"), n = n(), .groups = "drop") |>
+    mutate(letzter = monat == max(monat))
+  g <- ggplot(d, aes(monat, p, fill = letzter)) +
+    geom_col(width = 25) +
+    geom_text(aes(label = prozent(p)), vjust = -0.6, family = SCHRIFT, size = 4, colour = TINTE) +
+    scale_fill_manual(values = c(`FALSE` = "#2E6DB4", `TRUE` = TINTE), guide = "none") +
+    scale_x_date(labels = monat_label, breaks = d$monat) +
+    scale_y_continuous(labels = percent_format(), limits = c(0, 1), expand = expansion(c(0, 0.02))) +
+    labs(x = NULL, y = NULL) +
+    thema() + theme(panel.grid.major.x = element_blank())
+  if (!is.na(ziel)) {
+    g <- g + geom_hline(yintercept = ziel, linetype = "dashed", colour = TINTE) +
+      annotate("text", x = min(d$monat), y = ziel, label = paste("Ziel", prozent(ziel)),
+               vjust = -0.5, hjust = 0, family = SCHRIFT, size = 3.6)
+  }
+  g
+}
+
+# 3 Kalender ---------------------------------------------------------------
+grafik_kalender <- function(f, wochen = 13) {
+  ende <- max(f$datum)
+  start <- floor_date(ende - weeks(wochen - 1), "week", week_start = 1)
+  tage <- data.frame(datum = seq(start, ceiling_date(ende, "week", week_start = 1) - 1, by = "day"))
+  d <- auswertbar(f) |>
+    group_by(datum) |>
+    summarise(schlecht = mean(kat != "puenktlich"), n = n(), .groups = "drop")
+  d <- tage |> left_join(d, by = "datum") |>
+    mutate(woche = floor_date(datum, "week", week_start = 1),
+           tag = factor(wday(datum, week_start = 1), 1:7, c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")),
+           stufe = cut(schlecht, c(-Inf, .3, .45, .6, .75, Inf),
+                       labels = c("unter 30 %", "30–45 %", "45–60 %", "60–75 %", "über 75 %")))
+  monate <- d |> filter(day(datum) <= 7, tag == "Mo")
+  ggplot(d, aes(woche, tag)) +
+    geom_tile(aes(fill = stufe), colour = GRUND, linewidth = 1.2, width = 6.2) +
+    geom_text(data = monate, aes(woche, 0.2, label = monat_label(datum, FALSE)), family = SCHRIFT,
+              size = 3.5, colour = GRAU, hjust = 0.3) +
+    scale_fill_manual(values = setNames(SKALA_SCHLECHT, levels(d$stufe)), na.value = "#F5F4EF",
+                      drop = FALSE, na.translate = FALSE) +
+    scale_y_discrete(limits = rev(c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"))) +
+    expand_limits(y = 0) +
+    labs(x = NULL, y = NULL, subtitle = "Anteil der Fahrten, die ausfielen, nicht durchfuhren oder 4 Minuten und mehr zu spät kamen") +
+    thema() +
+    theme(axis.text.x = element_blank(), panel.grid = element_blank(),
+          legend.key.size = unit(14, "pt"))
+}
+
+# 4 Stunde × Wochentag -----------------------------------------------------
+grafik_stunden <- function(f) {
+  d <- auswertbar(f) |>
+    filter(!is.na(stunde)) |>
+    group_by(tag = wochentag, stunde) |>
+    summarise(wert = mean(kat != "puenktlich"), n = n(), .groups = "drop") |>
+    mutate(tag = factor(tag, 1:7, c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")),
+           text = round(100 * wert),
+           wenig = n < 3,
+           hell = wert < 0.6 | wenig)
+  ggplot(d, aes(factor(stunde), tag, fill = wert)) +
+    geom_tile(aes(alpha = wenig), colour = GRUND, linewidth = 1) +
+    geom_text(aes(label = text, colour = hell), family = SCHRIFT, size = 3.2, fontface = "bold") +
+    scale_alpha_manual(values = c(`FALSE` = 1, `TRUE` = 0.35), guide = "none") +
+    scale_colour_manual(values = c(`TRUE` = TINTE, `FALSE` = "#FFFFFF"), guide = "none") +
+    scale_fill_gradientn(colours = SKALA_SCHLECHT, limits = c(0, 1), labels = percent_format(),
+                         name = NULL) +
+    scale_y_discrete(limits = rev(c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"))) +
+    labs(x = "Abfahrtsstunde am Startbahnhof", y = NULL,
+         subtitle = "Zahl = Prozent der Fahrten mit Problemen (Ausfall, Teilausfall, ab 4 Min verspätet)",
+         caption = "Blasse Felder: weniger als 3 Fahrten, noch wenig aussagekräftig.") +
+    thema() + theme(panel.grid = element_blank(), legend.key.width = unit(40, "pt"))
+}
+
+# 5 Unzuverlässigste Verbindungen (Tabelle) --------------------------------
+tabelle_verbindungen <- function(f, n_min = 8, top = 10) {
+  auswertbar(f) |>
+    group_by(Richtung = richtung_text, Abfahrt = abfahrt_hhmm) |>
+    summarise(
+      Fahrten = n(),
+      `pünktlich` = mean(kat == "puenktlich"),
+      ausgefallen = sum(kat == "ausfall"),
+      `nur Teilstrecke` = sum(kat == "teil"),
+      `Ø Verspätung` = mean(versp_an[status == "angekommen"], na.rm = TRUE),
+      .groups = "drop") |>
+    filter(Fahrten >= n_min) |>
+    arrange(`pünktlich`, desc(`Ø Verspätung`)) |>
+    slice_head(n = top) |>
+    mutate(`pünktlich` = prozent(`pünktlich`), `Ø Verspätung` = paste(zahl(`Ø Verspätung`), "Min")) |>
+    select(Abfahrt, Richtung, Fahrten, `pünktlich`, ausgefallen, `nur Teilstrecke`, `Ø Verspätung`)
+}
+
+# 6 Pünktlichkeit je Bahnhof -----------------------------------------------
+grafik_bahnhoefe <- function(d) {
+  f <- auswertbar(d$fahrten)
+  h <- d$halte |>
+    filter(trip_key %in% f$trip_key, art == "ab" | pos %in% range(d$strecke$pos)) |>
+    left_join(select(f, trip_key, richtung, kat), by = "trip_key") |>
+    filter(!is.na(pos)) |>
+    mutate(versp = as.numeric(difftime(ist, soll, units = "mins")),
+           ok = !ausfall & !is.na(versp) & versp < SCHWELLE_NRW & kat != "ausfall") |>
+    group_by(richtung, pos, name) |>
+    summarise(p = mean(ok), n = n(), .groups = "drop") |>
+    mutate(richtung = unname(RICHTUNG[richtung]))
+  ord <- d$strecke$name
+  ggplot(h, aes(p, factor(name, levels = rev(ord)))) +
+    geom_col(fill = "#2E6DB4", width = 0.65) +
+    geom_text(aes(label = prozent(p)), hjust = -0.15, family = SCHRIFT, size = 3.6) +
+    facet_wrap(~richtung) +
+    scale_x_continuous(labels = percent_format(), limits = c(0, 1.1), breaks = seq(0, 1, .25)) +
+    labs(x = NULL, y = NULL,
+         subtitle = "Anteil der Fahrten, die hier fuhren und weniger als 4 Minuten zu spät waren (Ausfälle zählen als unpünktlich)") +
+    thema() + theme(panel.grid.major.y = element_blank(),
+                    strip.text = element_text(face = "bold", size = 13, hjust = 0))
+}
+
+# 7 Bildfahrplan (Tagesansicht) --------------------------------------------
+# Lage der Halte auf der y-Achse: Fahrzeit ab Xanten laut Fahrplan (Median),
+# damit nahe beieinander liegende Halte auch nah beieinander gezeichnet werden.
+# Optional: Datei mit echten Kilometern (Spalten eva, km), Pfad in RB31_STRECKE_KM.
+strecke_lage <- function(d) {
+  st <- d$strecke
+  km_datei <- Sys.getenv("RB31_STRECKE_KM", "")
+  if (nzchar(km_datei) && file.exists(km_datei)) {
+    km <- readr::read_csv(km_datei, col_types = "cd", progress = FALSE)
+    st <- st |> left_join(km, by = "eva") |> mutate(y = km - min(km, na.rm = TRUE))
+    if (!anyNA(st$y)) return(mutate(st, einheit = "km"))
+  }
+  f <- d$fahrten |> filter(richtung == "x2d", status == "angekommen")
+  h <- d$halte |> filter(trip_key %in% f$trip_key, !is.na(soll), !is.na(pos)) |>
+    group_by(trip_key) |>
+    mutate(min = as.numeric(difftime(soll, min(soll), units = "mins")), voll = n_distinct(pos)) |>
+    ungroup() |> filter(voll == nrow(st))
+  if (!nrow(h)) return(mutate(st, y = pos, einheit = "Halt"))
+  lage <- h |> group_by(pos) |> summarise(y = median(min), .groups = "drop")
+  st |> left_join(lage, by = "pos") |>
+    mutate(y = ifelse(is.na(y), approx(pos[!is.na(y)], y[!is.na(y)], pos, rule = 2)$y, y),
+           einheit = "min")
+}
+
+grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL) {
+  f <- d$fahrten |> filter(datum == tag)
+  st <- strecke_lage(d)
+  h <- d$halte |> filter(trip_key %in% f$trip_key, !is.na(pos)) |>
+    left_join(select(f, trip_key, kat, status), by = "trip_key") |>
+    left_join(select(st, pos, y), by = "pos") |>
+    arrange(trip_key, soll)
+  if (!nrow(h)) return(NULL)
+  # an Moers u. a. kann es Ankunft und Abfahrt geben: je Halt einen Punkt
+  h <- h |> mutate(kat = as.character(kat), kat = ifelse(is.na(kat), "offen", kat)) |>
+    group_by(trip_key, pos) |> arrange(art != "ab", .by_group = TRUE) |> slice(1) |> ungroup()
+  plan <- h |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |> ungroup()
+  ist <- h |> filter(!is.na(ist)) |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |> ungroup()
+  # Verspätungsfläche: zwischen Soll- und Ist-Linie jeder Fahrt
+  flaeche <- ist |> group_by(trip_key) |> filter(n() >= 2) |>
+    reframe(kat = first(kat),
+            x = c(soll, rev(ist)), y = c(y, rev(y)))
+  # Markierungen: Beginn und Ende jeder gefahrenen Fahrt
+  enden_pos <- range(st$pos)
+  rand <- ist |> group_by(trip_key) |>
+    summarise(kat = first(kat), status = first(status),
+              x0 = first(ist), y0 = first(y), p0 = first(pos),
+              x1 = last(ist), y1 = last(y), p1 = last(pos), .groups = "drop")
+  start_regulaer <- rand |> filter(p0 %in% enden_pos)
+  start_spaet <- rand |> filter(!p0 %in% enden_pos)
+  ende_regulaer <- rand |> filter(p1 %in% enden_pos | status == "ausstehend")
+  ende_vorzeitig <- rand |> filter(!p1 %in% enden_pos, status != "ausstehend")
+  ausgefallen <- plan |> filter(status %in% c("ausgefallen", "ersatzverkehr"))
+
+  xr <- range(c(h$soll, h$ist), na.rm = TRUE)
+  if (!is.null(von)) xr[1] <- von
+  if (!is.null(bis)) xr[2] <- bis
+  stunden <- as.numeric(difftime(xr[2], xr[1], units = "hours"))
+  farben <- c(FARBEN, offen = "#8FB3DC")
+  ggplot() +
+    geom_hline(yintercept = st$y, colour = "#F0EEE7") +
+    geom_polygon(data = flaeche, aes(x, y, group = trip_key, fill = kat), alpha = 0.22) +
+    geom_path(data = plan, aes(soll, y, group = trip_key, colour = kat),
+              linetype = "22", linewidth = 0.45, alpha = 0.8) +
+    geom_path(data = ausgefallen, aes(soll, y, group = trip_key), colour = TINTE,
+              linetype = "22", linewidth = 0.9) +
+    geom_path(data = ist, aes(ist, y, group = trip_key, colour = kat), linewidth = 1.1,
+              lineend = "round") +
+    geom_point(data = start_regulaer, aes(x0, y0, colour = kat), size = 1.8) +
+    geom_point(data = ende_regulaer, aes(x1, y1, colour = kat), size = 1.8) +
+    geom_point(data = start_spaet, aes(x0, y0), shape = 21, fill = GRUND,
+               colour = FARBEN[["teil"]], size = 3, stroke = 1.3) +
+    geom_point(data = ende_vorzeitig, aes(x1, y1), shape = 4,
+               colour = FARBEN[["teil"]], size = 3.4, stroke = 1.6) +
+    scale_colour_manual(values = farben, breaks = c(names(KATEGORIEN)[1:5], "offen"),
+                        labels = c(KATEGORIEN[1:5], offen = "noch unterwegs"), aesthetics = c("colour", "fill")) +
+    scale_y_reverse(breaks = st$y, labels = st$name, expand = expansion(0.03)) +
+    scale_x_datetime(date_labels = "%H:%M",
+                     date_breaks = if (stunden > 12) "2 hours" else "1 hour",
+                     date_minor_breaks = "1 hour",
+                     timezone = TZ) +
+    coord_cartesian(xlim = xr, clip = "on") +
+    labs(x = NULL, y = NULL,
+         caption = paste0("Gestrichelt: Fahrplan · durchgezogen: tatsächliche Fahrt · Fläche dazwischen: Verspätung\n",
+                          "Punkt = Beginn/Ende · Kreis = begann unterwegs · Kreuz = endete vorzeitig · ",
+                          "schwarz gestrichelt = ausgefallen",
+                          if (st$einheit[1] == "min") " · Abstände der Halte nach Fahrzeit laut Fahrplan" else "")) +
+    thema() + theme(panel.grid.major.y = element_blank(),
+                    panel.grid.major.x = element_line(colour = "#ECEAE3"),
+                    panel.grid.minor.x = element_line(colour = "#F5F4EF"),
+                    axis.text.x = element_text(size = 12))
+}
+
+tabelle_tag <- function(d, tag) {
+  d$fahrten |> filter(datum == tag) |>
+    arrange(soll_ab) |>
+    transmute(
+      Zug = zugnr,
+      Richtung = richtung_text,
+      `Abfahrt Soll → Ist` = paste(format(soll_ab, "%H:%M"), "→",
+                                  ifelse(is.na(ist_ab), "–", format(ist_ab, "%H:%M"))),
+      `Ankunft Soll → Ist` = paste(format(soll_an, "%H:%M"), "→",
+                                  ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M"))),
+      `Verspätung` = ifelse(is.na(versp_an), "–", paste(versp_an, "Min")),
+      Status = case_when(
+        status == "angekommen" ~ "angekommen",
+        status == "ausstehend" ~ "unterwegs",
+        status == "ausgefallen" ~ "ausgefallen",
+        status == "ersatzverkehr" ~ "Bus statt Zug",
+        status == "teilausfall_ziel" ~ paste0("endete in ", endete_in,
+                                             ifelse(is.na(versp_ende), "", paste0(" (+", versp_ende, ")"))),
+        status == "teilausfall_start" ~ paste0("begann erst in ", startete_in),
+        TRUE ~ status),
+      kat = as.character(kat)
+    )
+}
+
+# 8 Ergebnis aller Fahrten -------------------------------------------------
+grafik_ergebnis <- function(f) {
+  k <- as.data.frame(table(kat = factor(auswertbar(f)$kat, levels = names(KATEGORIEN))))
+  k$kat <- factor(k$kat, levels = rev(names(KATEGORIEN)))
+  ggplot(k, aes(Freq, "a", fill = kat)) +
+    geom_col(width = 0.6) +
+    scale_fill_manual(values = FARBEN, labels = KATEGORIEN, breaks = names(KATEGORIEN)) +
+    scale_x_continuous(expand = expansion(0)) +
+    guides(fill = guide_legend(nrow = 2)) +
+    theme_void(base_family = SCHRIFT) +
+    theme(legend.position = "top", legend.title = element_blank(),
+          legend.text = element_text(size = 11, colour = TINTE),
+          plot.background = element_rect(fill = GRUND, colour = NA))
+}
+
+# 9 Gründe -------------------------------------------------------------------
+grafik_gruende <- function(d, top = 8) {
+  f <- auswertbar(d$fahrten) |> filter(kat != "puenktlich")
+  g <- d$gruende |> filter(art == "grund", trip_key %in% f$trip_key) |>
+    distinct(trip_key, code, text) |>
+    count(code, text, name = "n") |>
+    mutate(p = n / nrow(f), label = paste0("[", code, "] ", text)) |>
+    arrange(desc(n)) |> slice_head(n = top) |>
+    mutate(bereich = unname(ZUSTAENDIG[code]), bereich = ifelse(is.na(bereich), "extern", bereich))
+  ohne <- 1 - n_distinct(d$gruende$trip_key[d$gruende$art == "grund" & d$gruende$trip_key %in% f$trip_key]) / nrow(f)
+  g <- bind_rows(g, data.frame(label = "ohne Angabe", p = ohne, bereich = "ohne"))
+  ggplot(g, aes(p, factor(label, levels = rev(label)), fill = bereich)) +
+    geom_col(width = 0.65) +
+    geom_text(aes(label = prozent(p)), hjust = -0.15, family = SCHRIFT, size = 3.6) +
+    scale_fill_manual(values = c(infra = "#1F5FA8", betrieb = "#8FB3DC", evu = "#E3782A",
+                                 extern = "#9C9A93", ohne = "#D5D3CB"),
+                      breaks = intersect(c("infra", "betrieb", "evu", "extern"), g$bereich),
+                      labels = function(b) unname(ZUSTAENDIG_TEXT[b])) +
+    scale_x_continuous(labels = percent_format(), expand = expansion(c(0, 0.12))) +
+    labs(x = NULL, y = NULL, subtitle = "Anteil der Fahrten mit Problemen, bei denen die DB diesen Grund nannte") +
+    thema() + theme(panel.grid.major.y = element_blank())
+}
+
+anteile_zustaendig <- function(d) {
+  f <- auswertbar(d$fahrten) |> filter(kat != "puenktlich")
+  d$gruende |> filter(art == "grund", trip_key %in% f$trip_key, !is.na(bereich)) |>
+    distinct(trip_key, bereich) |>
+    count(bereich) |> mutate(p = n / sum(n), text = unname(ZUSTAENDIG_TEXT[bereich])) |>
+    arrange(desc(p))
+}
+
+grafik_zustaendig <- function(d) {
+  a <- anteile_zustaendig(d)
+  a$bereich <- factor(a$bereich, levels = rev(a$bereich))
+  ggplot(a, aes(p, "a", fill = bereich)) +
+    geom_col(width = 0.6) +
+    geom_text(aes(label = prozent(p)), position = position_stack(vjust = 0.5), family = SCHRIFT,
+              size = 4.2, fontface = "bold", colour = "#FFFFFF") +
+    scale_fill_manual(values = c(infra = "#1F5FA8", betrieb = "#5E8BC0", evu = "#C55A1E",
+                                 extern = "#6F6D66"), labels = ZUSTAENDIG_TEXT,
+                      breaks = names(ZUSTAENDIG_TEXT)) +
+    guides(fill = guide_legend(nrow = 2)) +
+    theme_void(base_family = SCHRIFT) +
+    theme(legend.position = "bottom", legend.title = element_blank(),
+          legend.text = element_text(size = 11, colour = TINTE),
+          plot.background = element_rect(fill = GRUND, colour = NA))
+}
+
+# 10 Vorzeitige Enden --------------------------------------------------------
+grafik_enden <- function(f) {
+  e <- auswertbar(f) |>
+    mutate(ort = case_when(status == "teilausfall_ziel" ~ paste("endete in", endete_in),
+                           status == "teilausfall_start" ~ paste("begann in", startete_in))) |>
+    filter(!is.na(ort)) |> count(ort, sort = TRUE)
+  if (!nrow(e)) return(NULL)
+  ggplot(e, aes(n, factor(ort, levels = rev(ort)))) +
+    geom_col(fill = FARBEN[["teil"]], width = 0.6) +
+    geom_text(aes(label = n), hjust = -0.3, family = SCHRIFT, size = 3.8) +
+    scale_x_continuous(expand = expansion(c(0, 0.15))) +
+    labs(x = NULL, y = NULL) +
+    thema() + theme(panel.grid.major.y = element_blank(), axis.text.x = element_blank(),
+                    panel.grid = element_blank())
+}
+
+# 11 Wochenbilanz für Social Media (1080 × 1080) ----------------------------
+social_karte <- function(f, datei, woche_ende = max(f$datum[f$abgeschlossen]), url = "") {
+  woche_start <- woche_ende - 6
+  w <- f |> filter(datum >= woche_start, datum <= woche_ende)
+  k <- kennzahlen(w)
+  kw <- isoweek(woche_ende)
+  n100 <- auf_100(c(k$puenktlich, sum(k$pro_kategorie[c("leicht", "deutlich", "stark")]), k$teil, k$ausfall))
+  farben <- c("#2E6DB4", "#E3782A", "#7A4FB5", "#6F7380")
+  pts <- data.frame(i = 0:99, col = rep(farben, n100))
+  pts$x <- 0.07 + (pts$i %% 20) * 0.0455
+  pts$y <- 0.42 - (pts$i %/% 20) * 0.047
+  g <- ggplot() +
+    annotate("rect", xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = TINTE) +
+    annotate("label", x = 0.07, y = 0.92, label = "RB31", hjust = 0, family = SCHRIFT,
+             fontface = "bold", size = 11, fill = "#F3C14B", colour = TINTE, label.size = 0,
+             label.padding = unit(8, "pt")) +
+    annotate("text", x = 0.23, y = 0.92, label = "Xanten ↔ Duisburg", hjust = 0, family = SCHRIFT,
+             size = 9, colour = "#C9CBD1") +
+    annotate("text", x = 0.93, y = 0.92, hjust = 1, family = SCHRIFT, size = 8.5, colour = "#C9CBD1",
+             label = paste0("KW ", kw, " · ", format(woche_start, "%d.%m."), "–", format(woche_ende, "%d.%m."))) +
+    annotate("text", x = 0.07, y = 0.71, hjust = 0, family = SCHRIFT, fontface = "bold", size = 68,
+             colour = "#F3C14B", label = prozent(k$anteil_fahrgast)) +
+    annotate("text", x = 0.07, y = 0.565, hjust = 0, family = SCHRIFT, fontface = "bold", size = 17,
+             colour = "#F5F4EF", label = "der Züge kamen pünktlich an.") +
+    geom_point(data = pts, aes(x, y), colour = pts$col, size = 11) +
+    annotate("text", x = c(0.07, 0.39, 0.70), y = 0.135, hjust = 0, family = SCHRIFT,
+             fontface = "bold", size = 18, colour = "#F5F4EF",
+             label = c(zahl(k$ausfall), zahl(k$teil_ziel), paste(zahl(k$versp_max), "Min"))) +
+    annotate("text", x = c(0.07, 0.39, 0.70), y = 0.075, hjust = 0, family = SCHRIFT, size = 7.5,
+             colour = "#C9CBD1", label = c("fielen aus oder Bus", "endeten vorzeitig", "größte Verspätung")) +
+    annotate("text", x = 0.07, y = 0.025, hjust = 0, family = SCHRIFT, size = 6, colour = "#9C9EA6",
+             label = paste0("Pünktlich = unter 4 Min. Ausfälle zählen mit. ", url)) +
+    scale_x_continuous(limits = c(0, 1), expand = c(0, 0)) +
+    scale_y_continuous(limits = c(0, 1), expand = c(0, 0)) +
+    coord_fixed() + theme_void()
+  ragg::agg_png(datei, width = 1080, height = 1080, units = "px", res = 72)
+  print(g)
+  invisible(grDevices::dev.off())
+  datei
+}

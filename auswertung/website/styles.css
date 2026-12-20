@@ -1,0 +1,61 @@
+/* RB31-Monitor – eigene Schriften werden bewusst nicht von Google geladen (DSGVO) */
+:root { --tinte:#16181D; --grau:#5A5F6B; --linie:#DAD8D0; --grund:#F5F4EF; --blau:#2E6DB4; --gelb:#F3C14B; }
+body { background: var(--grund); color: var(--tinte);
+  font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 17px; }
+h1, h2, h3, .navbar-title, .kachel-wert { font-family: "Space Grotesk", Inter, system-ui, sans-serif; letter-spacing: -0.01em; }
+main.content { max-width: 1180px; margin: 0 auto; }
+.quarto-title-block { display: none; }
+h1.gross, .gross h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.05; font-weight: 700; margin: 6px 0 18px; border: 0; }
+h2 { font-size: 26px; font-weight: 700; margin-top: 44px; border: 0; }
+.eyebrow { display:block; font-size: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--grau); margin-top: 24px; }
+.klein { font-size: 14px; font-weight: 600; color: #3A3E47; }
+.testdaten { background: #F8D9CF; color: #7A2412; padding: 10px 16px; border-radius: 8px; font-weight: 600; margin: 16px 0; }
+.navbar .navbar-title { font-weight: 700; }
+
+.hero { display: flex; flex-wrap: wrap; gap: 40px; align-items: center; }
+.hero-text { flex: 999 1 480px; min-width: 0; }
+.hero-text p { font-size: 19px; line-height: 1.5; color: #3A3E47; max-width: 560px; }
+.hero-grafik { flex: 1 1 340px; background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 20px; }
+.hero-grafik img { max-width: 360px; display: block; margin: 0 auto; }
+.knopf { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 8px; font-weight: 600; text-decoration: none; margin: 6px 10px 0 0; }
+.knopf.dunkel { background: var(--tinte); color: var(--grund); }
+.knopf.hell { border: 1.5px solid var(--tinte); color: var(--tinte); }
+.legende { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px 16px; font-size: 14px; }
+.legende li { display: flex; align-items: center; gap: 8px; }
+.legende strong { margin-left: auto; }
+.punkt { width: 12px; height: 12px; border-radius: 50%; flex: none; display: inline-block; }
+
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin: 32px 0; }
+.kacheln.sechs { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.kachel { background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 18px 20px; }
+.kachel-titel, .kachel-unter { font-size: 14px; color: var(--grau); }
+.kachel-wert { font-size: 38px; font-weight: 700; line-height: 1.2; }
+
+.box { background: #fff; border: 1px solid var(--linie); border-radius: 12px; padding: 28px; margin: 32px 0; }
+.box h2 { margin-top: 0; }
+.zweispaltig { display: flex; flex-wrap: wrap; gap: 32px; }
+.zweispaltig > .spalte { flex: 1 1 380px; min-width: 0; }
+.balken { margin: 10px 0 20px; }
+.balken-kopf { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; margin-bottom: 6px; }
+.balken-spur { height: 26px; background: #ECEAE3; border-radius: 6px; overflow: hidden; }
+.balken-spur > div { height: 100%; }
+
+.cell-output-display img, .quarto-figure img { background: #fff; border: 1px solid var(--linie); border-radius: 12px; }
+.hero-grafik img { border: 0; }
+
+table.tab { width: 100%; border-collapse: separate; border-spacing: 0; background: #fff; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; font-size: 15px; margin: 12px 0 28px; }
+table.tab th, table.tab td { padding: 10px 14px; border-bottom: 1px solid #ECEAE3; }
+table.tab thead th { background: #F0EEE7; font-size: 13px; font-weight: 600; color: #3A3E47; }
+table.tab tbody tr:last-child td { border-bottom: 0; }
+.cell-output-display:has(table.tab) { overflow-x: auto; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+.chip { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.chip.dunkel { background: var(--tinte); color: var(--grund); }
+.chip.blau { background: #DCE8F5; color: #16457A; }
+.chip.lila { background: #EBE2F5; color: #4E2D7A; }
+.chip.schwarz { background: #E2E1DC; color: var(--tinte); }
+.chip.rot { background: #F8D9CF; color: #7A2412; }
+.panel-tabset .nav-link { font-weight: 600; }
+
+.fuss-info { border-top: 1px solid var(--linie); margin-top: 40px; padding-top: 24px; font-size: 15px; color: #3A3E47; }

@@ -1,0 +1,208 @@
+# RB31 – Nachweis-Explorer (intern)
+# Start: shiny::runApp("shiny")  oder auf RStudio Server / Shiny Server
+# Umgebungsvariablen:
+#   RB31_DATA    Datenverzeichnis des Trackers (rb31.sqlite, raw/)   Standard ~/rb31-data
+#   RB31_EXPORT  Export von `rb31_tracker.py daten`                  Standard $RB31_DATA/export
+
+library(shiny)
+library(bslib)
+library(DT)
+library(DBI)
+
+invisible(suppressWarnings(Sys.setlocale("LC_ALL", "C.UTF-8")))
+wurzel <- normalizePath(file.path(getwd(), ".."), mustWork = FALSE)
+if (!file.exists(file.path(wurzel, "R", "laden.R"))) wurzel <- normalizePath(".")
+source(file.path(wurzel, "R", "laden.R"), encoding = "UTF-8")
+source(file.path(wurzel, "R", "grafiken.R"), encoding = "UTF-8")
+
+DATA <- path.expand(Sys.getenv("RB31_DATA", "~/rb31-data"))
+EXPORT <- path.expand(Sys.getenv("RB31_EXPORT", file.path(DATA, "export")))
+if (!file.exists(file.path(EXPORT, "fahrten.csv"))) EXPORT <- file.path(wurzel, "testdaten", "daten")
+DB <- file.path(DATA, "rb31.sqlite")
+
+STATUS_TEXT <- c(angekommen = "angekommen", ausgefallen = "ausgefallen", ersatzverkehr = "Bus statt Zug",
+                 teilausfall_ziel = "endete vorzeitig", teilausfall_start = "begann später",
+                 ausstehend = "unterwegs", unvollstaendig = "unvollständig")
+
+lade <- function() rb31_laden(EXPORT)
+
+manifest <- function() {
+  m <- file.path(DATA, "raw", "MANIFEST.sha256")
+  if (!file.exists(m)) return(data.frame(sha = character(), datei = character(), zeit = character()))
+  x <- read.table(m, col.names = c("sha", "datei", "zeit"), colClasses = "character")
+  x
+}
+
+ui <- page_sidebar(
+  title = "RB31 · Nachweis-Explorer", fillable = FALSE,
+  theme = bs_theme(version = 5, bg = "#F5F4EF", fg = "#16181D", primary = "#16181D",
+                   base_font = font_collection("Inter", "system-ui", "sans-serif")),
+  sidebar = sidebar(
+    width = 290,
+    dateRangeInput("zeitraum", "Zeitraum", language = "de", format = "dd.mm.yyyy", separator = "bis",
+                   start = Sys.Date() - 30, end = Sys.Date()),
+    selectInput("richtung", "Richtung", c("beide" = "", RICHTUNG |> (\(x) setNames(names(x), x))())),
+    selectInput("status", "Status",
+                c("alle" = "alle", "nur Probleme" = "probleme", "ausgefallen oder Bus" = "ausfall",
+                  "Teilausfall" = "teil", "ab 4 Min verspätet" = "spaet", "ab 30 Min verspätet" = "stark")),
+    sliderInput("stunden", "Abfahrt zwischen", min = 4, max = 24, value = c(4, 24), step = 1, post = " Uhr"),
+    checkboxInput("werktag", "nur Montag bis Freitag", FALSE),
+    downloadButton("csv", "CSV exportieren", class = "btn-warning"),
+    actionButton("neu", "Daten neu laden", class = "btn-outline-dark"),
+    helpText(textOutput("quelle"))
+  ),
+  layout_columns(
+    fill = FALSE,
+    value_box("Fahrten", textOutput("k_n")),
+    value_box("pünktlich (Fahrgastsicht)", textOutput("k_p")),
+    value_box("Ausfall + Teilausfall", textOutput("k_a")),
+    value_box("Abrufe ohne Fehler", textOutput("k_ok"))
+  ),
+  layout_columns(
+    col_widths = c(7, 5), height = "640px",
+    card(card_header("Fahrten – Zeile anklicken für den Nachweis"), DTOutput("tab"), full_screen = TRUE),
+    card(card_header(textOutput("titel")),
+         uiOutput("detail"),
+         full_screen = TRUE)
+  ),
+  card(card_header("Bildfahrplan des gewählten Tages"), plotOutput("marey", height = 460),
+       full_screen = TRUE, fill = FALSE, min_height = 520)
+)
+
+server <- function(input, output, session) {
+  daten <- reactiveVal(lade())
+  observeEvent(input$neu, daten(lade()))
+  observe({
+    d <- daten()
+    updateDateRangeInput(session, "zeitraum", start = max(d$fahrten$datum) - 30, end = max(d$fahrten$datum))
+  }) |> bindEvent(daten(), once = TRUE)
+
+  output$quelle <- renderText(paste0("Export: ", EXPORT, if (daten()$testdaten) " (TESTDATEN)" else "",
+                                     " · Stand ", daten()$meta$erzeugt))
+
+  gefiltert <- reactive({
+    f <- daten()$fahrten
+    z <- input$zeitraum
+    f <- f |> filter(datum >= z[1], datum <= z[2],
+                     is.na(stunde) | (stunde >= input$stunden[1] & stunde < input$stunden[2]))
+    if (nzchar(input$richtung)) f <- f |> filter(richtung == input$richtung)
+    if (input$werktag) f <- f |> filter(werktag)
+    f <- switch(input$status,
+      probleme = f |> filter(kat != "puenktlich"),
+      ausfall = f |> filter(kat == "ausfall"),
+      teil = f |> filter(kat == "teil"),
+      spaet = f |> filter(versp_an >= SCHWELLE_NRW),
+      stark = f |> filter(versp_an >= 30),
+      f)
+    f |> arrange(soll_ab)
+  })
+
+  output$k_n <- renderText(zahl(nrow(auswertbar(gefiltert()))))
+  output$k_p <- renderText({ k <- kennzahlen(gefiltert()); if (k$n) prozent(k$anteil_fahrgast) else "–" })
+  output$k_a <- renderText({ k <- kennzahlen(gefiltert()); if (k$n) prozent((k$ausfall + k$teil) / k$n) else "–" })
+  output$k_ok <- renderText({
+    m <- daten()$meta
+    if (is.null(m$abrufe) || !m$abrufe) "–" else prozent(1 - m$abrufe_fehler / m$abrufe, 1)
+  })
+
+  tabelle <- reactive({
+    gefiltert() |> transmute(
+      Datum = format(datum, "%d.%m."), Zug = zugnr,
+      Richtung = ifelse(richtung == "x2d", "→ Duisburg", "→ Xanten"),
+      `Soll ab` = format(soll_ab, "%H:%M"),
+      `Ist an` = ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M")),
+      `Versp.` = versp_an,
+      Status = unname(STATUS_TEXT[status]),
+      Ort = coalesce(endete_in, startete_in, ""))
+  })
+
+  output$tab <- renderDT(datatable(
+    tabelle(), selection = "single", rownames = FALSE,
+    options = list(pageLength = 15, dom = "tip", language = list(
+      info = "_START_–_END_ von _TOTAL_", paginate = list(previous = "zurück", `next` = "weiter"),
+      emptyTable = "Keine Fahrten im Filter"))
+  ) |> formatStyle("Status", backgroundColor = styleEqual(
+    c("ausgefallen", "Bus statt Zug", "endete vorzeitig", "begann später"),
+    c("#E2E1DC", "#E2E1DC", "#EBE2F5", "#EBE2F5"))))
+
+  gewaehlt <- reactive({
+    i <- input$tab_rows_selected
+    if (length(i)) gefiltert()[i, ] else NULL
+  })
+
+  output$titel <- renderText({
+    g <- gewaehlt()
+    if (is.null(g)) "Nachweis" else paste0("RB31 (", g$zugnr, ") · ", format(g$datum, "%d.%m.%Y"), " · ", g$richtung_text)
+  })
+
+  verlauf <- reactive({
+    g <- gewaehlt()
+    if (is.null(g) || !file.exists(DB)) return(NULL)
+    con <- dbConnect(RSQLite::SQLite(), DB, flags = RSQLite::SQLITE_RO)
+    on.exit(dbDisconnect(con))
+    dbGetQuery(con, "SELECT h.ts, h.station, h.kind, h.actual, h.time_type, h.cancelled,
+                            h.destination_cancelled, h.raw_file, e.planned
+                     FROM history h LEFT JOIN events e
+                       ON e.trip_key = h.trip_key AND e.station = h.station AND e.kind = h.kind
+                     WHERE h.trip_key = ? ORDER BY h.ts", params = list(g$trip_key))
+  })
+
+  output$detail <- renderUI({
+    g <- gewaehlt()
+    if (is.null(g)) return(p("Wähle links eine Fahrt aus."))
+    d <- daten()
+    halte <- d$halte |> filter(trip_key == g$trip_key) |> arrange(soll) |>
+      transmute(Halt = coalesce(name, eva), Art = art, Soll = format(soll, "%H:%M"),
+                Ist = ifelse(ausfall, "fällt aus", ifelse(is.na(ist), "–", format(ist, "%H:%M"))),
+                `+Min` = ifelse(is.na(ist), NA_character_,
+                               sprintf("%+d", as.integer(round(as.numeric(difftime(ist, soll, units = "mins")))))),
+                Quelle = zeitart)
+    gr <- d$gruende |> filter(trip_key == g$trip_key) |> pull(text) |> unique()
+    v <- verlauf()
+    man <- manifest()
+    tagList(
+      tags$h6("Halte"),
+      renderTable(halte, striped = TRUE, spacing = "xs", na = "–"),
+      if (length(gr)) tagList(tags$h6("Gemeldete Gründe"), tags$ul(lapply(gr, tags$li))),
+      tags$h6("Verlauf der Meldungen"),
+      if (is.null(v) || !nrow(v)) p(class = "text-muted", "Kein Prüfpfad verfügbar (Datenbank nicht gefunden).")
+      else tags$ul(class = "list-unstyled small", lapply(seq_len(nrow(v)), function(i) {
+        r <- v[i, ]
+        sha <- man$sha[match(r$raw_file, man$datei)]
+        tags$li(tags$strong(substr(r$ts, 12, 16)), " · ", r$station, " ", r$kind, ": ",
+                if (r$cancelled == 1) "Halt fällt aus" else paste0(substr(r$actual, 12, 16), " (", r$time_type, ")"),
+                if (!is.na(r$raw_file)) tags$div(class = "text-muted", style = "font-family:monospace;font-size:11px",
+                                                 r$raw_file, if (!is.na(sha)) paste0(" · SHA-256 ", substr(sha, 1, 12), "…")))
+      })),
+      if (!is.null(v) && nrow(v) && any(!is.na(v$raw_file)))
+        selectInput("rohdatei", "Rohdatei", choices = unique(na.omit(v$raw_file))),
+      if (!is.null(v) && nrow(v) && any(!is.na(v$raw_file)))
+        downloadButton("roh", "Rohdatei herunterladen", class = "btn-outline-dark btn-sm")
+    )
+  })
+
+  output$roh <- downloadHandler(
+    filename = function() basename(input$rohdatei),
+    content = function(file) {
+      pfad <- normalizePath(file.path(DATA, input$rohdatei), mustWork = TRUE)
+      stopifnot(startsWith(pfad, normalizePath(file.path(DATA, "raw"))))
+      file.copy(pfad, file)
+    })
+
+  output$marey <- renderPlot({
+    g <- gewaehlt()
+    tag <- if (is.null(g)) max(gefiltert()$datum, na.rm = TRUE) else g$datum
+    if (!is.finite(tag)) return(NULL)
+    grafik_bildfahrplan(daten(), tag)
+  }, res = 96)
+
+  output$csv <- downloadHandler(
+    filename = function() paste0("rb31_", format(input$zeitraum[1]), "_", format(input$zeitraum[2]), ".csv"),
+    content = function(file) {
+      x <- gefiltert() |> select(trip_key, datum, richtung, zugnr, soll_ab, ist_ab, versp_ab, soll_an, ist_an,
+                                 versp_an, quelle_an, status, endete_in, versp_ende, startete_in, versp_start)
+      readr::write_csv2(x, file)
+    })
+}
+
+shinyApp(ui, server)

@@ -1,0 +1,55 @@
+project:
+  type: website
+  output-dir: _site
+  pre-render: Rscript _vorbereiten.R
+  resources:
+    - downloads/*
+
+lang: de
+
+website:
+  title: "RB31-Monitor"
+  site-url: "https://example.org"   # eigene Adresse eintragen
+  navbar:
+    background: "#16181D"
+    foreground: "#F5F4EF"
+    left:
+      - href: index.qmd
+        text: Übersicht
+      - href: muster.qmd
+        text: Muster
+      - href: tag.qmd
+        text: Tagesansicht
+      - href: ursachen.qmd
+        text: Was passiert ist
+      - href: methodik.qmd
+        text: Daten & Methodik
+  page-footer:
+    left: "RB31-Monitor · unabhängiges Fahrgastprojekt · kein Angebot der DB, des VRR oder der RheinRuhrBahn"
+    right:
+      - href: impressum.qmd
+        text: Impressum
+      - href: datenschutz.qmd
+        text: Datenschutz
+
+format:
+  html:
+    theme: default
+    css: styles.css
+    toc: false
+    page-layout: full
+    anchor-sections: false
+    smooth-scroll: false
+
+execute:
+  echo: false
+  warning: false
+  message: false
+
+knitr:
+  opts_chunk:
+    dev: ragg_png
+    dpi: 144
+    fig.width: 10
+    fig.height: 4.5
+    out.width: "100%"

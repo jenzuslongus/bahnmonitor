@@ -1,0 +1,46 @@
+---
+title: "Muster"
+pagetitle: "RB31-Monitor – Wann es hakt"
+---
+
+```{r}
+source("_setup.R")
+```
+
+`r hinweis_testdaten()`
+
+[Muster · alle erfassten Fahrten seit `r format(min(f_fertig$datum), "%d.%m.%Y")`]{.eyebrow}
+
+# Wann und wo es hakt {.gross}
+
+## Jeder Tag ein Kästchen
+
+```{r}
+#| fig-height: 3.4
+#| fig-alt: "Kalender der letzten 13 Wochen, je Tag eingefärbt nach Anteil problematischer Fahrten"
+grafik_kalender(f)
+```
+
+## Zu welcher Uhrzeit
+
+```{r}
+#| fig-height: 4
+#| fig-alt: "Heatmap Wochentag mal Abfahrtsstunde"
+grafik_stunden(f)
+```
+
+## An deinem Bahnhof
+
+```{r}
+#| fig-height: 4.6
+#| fig-alt: "Balkendiagramm: Anteil pünktlicher Abfahrten je Bahnhof und Richtung"
+grafik_bahnhoefe(d)
+```
+
+## Die unzuverlässigsten Verbindungen
+
+Abfahrtszeiten mit mindestens 8 erfassten Fahrten, sortiert nach dem Anteil pünktlicher Fahrten.
+
+```{r}
+tabelle_html(tabelle_verbindungen(f))
+```

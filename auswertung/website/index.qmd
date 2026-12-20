@@ -1,0 +1,78 @@
+---
+title: "RB31-Monitor"
+pagetitle: "RB31-Monitor – Wie pünktlich ist die RB31?"
+---
+
+```{r}
+source("_setup.R")
+```
+
+`r hinweis_testdaten()`
+
+::: {.hero}
+::: {.hero-text}
+[RB31 Xanten ↔ Duisburg Hbf · letzte 30 Tage (`r zeitraum30`)]{.eyebrow}
+
+# Nur `r round(100 * k30$anteil_fahrgast)` von 100 Zügen kamen pünktlich an. {.gross}
+
+Gezählt aus Sicht der Fahrgäste: Ausfälle und Züge, die nicht die ganze Strecke fahren, zählen mit. In der offiziellen Pünktlichkeitsstatistik kommen sie nicht vor.
+
+[Heute ansehen](tag.qmd){.knopf .dunkel} [Daten herunterladen](methodik.qmd#downloads){.knopf .hell}
+:::
+
+::: {.hero-grafik}
+[Jeder Punkt = 1 von 100 Fahrten]{.klein}
+
+```{r}
+#| fig-width: 5
+#| fig-height: 5
+#| fig-alt: "Waffeldiagramm: 100 Punkte, eingefärbt nach Ergebnis der Fahrten"
+grafik_waffel(f30)
+```
+
+`r legende(f30)`
+:::
+:::
+
+```{r}
+htmltools::div(class = "kacheln",
+  kachel("Fahrten geplant", zahl(k30$n), "beide Richtungen, letzte 30 Tage"),
+  kachel("Komplett ausgefallen", zahl(k30$ausfall),
+         paste0(prozent(k30$ausfall / k30$n, 1), if (k30$ausfall) paste0(" · jeder ", round(k30$n / k30$ausfall), ".") else "",
+                if (k30$bus) paste0(" · davon ", k30$bus, "× Bus") else "")),
+  kachel("Nur Teilstrecke gefahren", zahl(k30$teil),
+         paste0(k30$teil_ziel, "× vorzeitig beendet, ", k30$teil_start, "× später begonnen")),
+  kachel("Verspätung summiert", paste(zahl(k30$versp_summe_min / 60), "Std."),
+         paste0("Ø ", zahl(k30$versp_mittel, 1), " Min je angekommenem Zug"))
+)
+```
+
+::: {.box .zweispaltig}
+::: {.spalte}
+## Offizielle Zahl und Fahrgastsicht
+
+In NRW gilt ein Zug ab 4 Minuten als verspätet. Ausfälle werden aber getrennt gezählt und fließen nicht in die Pünktlichkeit ein. Ein Zug, der gar nicht kommt, macht die Quote also nicht schlechter.
+:::
+
+::: {.spalte}
+```{r}
+htmltools::tagList(
+  balken("Offizielle Lesart: nur angekommene Züge, unter 4 Min", k30$anteil_offiziell, "#8FB3DC"),
+  balken("Fahrgastsicht: alle geplanten Fahrten", k30$anteil_fahrgast, "#2E6DB4"),
+  balken("Zum Vergleich: DB-Definition (unter 6 Min, nur angekommene Züge)", k30$anteil_db, "#B9BCC4")
+)
+```
+:::
+:::
+
+## Pünktlich aus Fahrgastsicht, Monat für Monat
+
+```{r}
+#| fig-height: 3
+#| fig-alt: "Säulendiagramm: Anteil pünktlicher Fahrten je Monat"
+grafik_monate(f, ziel = ZIEL)
+```
+
+::: {.fuss-info}
+**Datenquelle:** Echtzeitdaten der DB InfraGO (API OpenBoards), alle 5 Minuten abgerufen, an allen Halten der Strecke. **Nachprüfbar:** Jede Antwort der API wird unverändert archiviert und mit einer SHA-256-Prüfsumme versehen. **Pünktlich** heißt hier: weniger als 4 Minuten Verspätung am Ziel. Stand: `r stand`. [Mehr zur Methodik](methodik.qmd)
+:::

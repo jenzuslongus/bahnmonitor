@@ -1,0 +1,10 @@
+[Unit]
+Description=RB31-Monitor: alle 5 Minuten abfragen
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

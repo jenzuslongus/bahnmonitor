@@ -1,0 +1,9 @@
+[Unit]
+Description=RB31-Monitor: neue Version aus GitHub holen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/rb31-tracker.env
+ExecStart=%h/rb31-monitor/deploy/aktualisieren.sh

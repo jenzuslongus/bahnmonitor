@@ -1,0 +1,15 @@
+# Zugangsdaten und Daten gehören nie ins Repo
+*.env
+!*.env.example
+rb31-data/
+export/
+# Erzeugtes
+auswertung/website/_site/
+auswertung/website/.quarto/
+auswertung/website/downloads/
+auswertung/website/*_files/
+auswertung/website/*.html
+__pycache__/
+.Rhistory
+.RData
+.Rproj.user/

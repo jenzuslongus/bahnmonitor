@@ -1,0 +1,59 @@
+---
+title: "Was passiert ist"
+pagetitle: "RB31-Monitor – Was aus den Fahrten wurde"
+---
+
+```{r}
+source("_setup.R")
+kg <- kennzahlen(f)
+```
+
+`r hinweis_testdaten()`
+
+[Seit `r format(min(f_fertig$datum), "%d.%m.%Y")`]{.eyebrow}
+
+# Was aus `r zahl(kg$n)` geplanten Fahrten wurde {.gross}
+
+```{r}
+#| fig-height: 1.6
+#| fig-alt: "Gestapelter Balken: Ergebnis aller Fahrten"
+grafik_ergebnis(f)
+```
+
+```{r}
+n <- kg$pro_kategorie
+htmltools::div(class = "kacheln sechs", lapply(names(KATEGORIEN), function(k)
+  kachel(KATEGORIEN[[k]], zahl(n[[k]]), prozent(n[[k]] / kg$n, 1))))
+```
+
+::: {.zweispaltig}
+::: {.spalte}
+## Gründe laut Deutscher Bahn
+
+```{r}
+#| fig-width: 7.5
+#| fig-height: 4.6
+grafik_gruende(d)
+```
+:::
+
+::: {.spalte}
+## Wer ist zuständig?
+
+```{r}
+#| fig-width: 5.5
+#| fig-height: 1.9
+grafik_zustaendig(d)
+```
+
+Zuordnung nach dem von der DB gemeldeten Grund. Das ist eine grobe Einordnung, keine amtliche Schuldzuweisung. **Infrastruktur**: Gleise, Signale, Stellwerke, Baustellen. **Betriebsablauf**: Warten auf Gegenzüge und Folgeverspätungen auf der teils eingleisigen Strecke. **Betreiber**: Fahrzeuge, Personal, Bereitstellung.
+
+## Wo Züge nicht die ganze Strecke fuhren
+
+```{r}
+#| fig-width: 5.5
+#| fig-height: 2.4
+g <- grafik_enden(f); if (!is.null(g)) g
+```
+:::
+:::
