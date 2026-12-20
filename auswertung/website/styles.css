@@ -59,3 +59,8 @@ table.tab tbody tr:last-child td { border-bottom: 0; }
 .panel-tabset .nav-link { font-weight: 600; }
 
 .fuss-info { border-top: 1px solid var(--linie); margin-top: 40px; padding-top: 24px; font-size: 15px; color: #3A3E47; }
+
+/* Tagesansicht: ganzer Tag in einer Zeile, seitlich scrollbar */
+.scroll-x { overflow-x: auto; background: #fff; border: 1px solid var(--linie); border-radius: 12px; margin: 12px 0 20px; }
+.scroll-x img { width: 2200px !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; }
+.scroll-x .quarto-figure, .scroll-x figure, .scroll-x p { margin: 0; }

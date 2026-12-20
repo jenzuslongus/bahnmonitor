@@ -119,21 +119,14 @@ grafik_stunden <- function(f) {
     filter(!is.na(stunde)) |>
     group_by(tag = wochentag, stunde) |>
     summarise(wert = mean(kat != "puenktlich"), n = n(), .groups = "drop") |>
-    mutate(tag = factor(tag, 1:7, c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")),
-           text = round(100 * wert),
-           wenig = n < 3,
-           hell = wert < 0.6 | wenig)
+    mutate(tag = factor(tag, 1:7, c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")))
   ggplot(d, aes(factor(stunde), tag, fill = wert)) +
-    geom_tile(aes(alpha = wenig), colour = GRUND, linewidth = 1) +
-    geom_text(aes(label = text, colour = hell), family = SCHRIFT, size = 3.2, fontface = "bold") +
-    scale_alpha_manual(values = c(`FALSE` = 1, `TRUE` = 0.35), guide = "none") +
-    scale_colour_manual(values = c(`TRUE` = TINTE, `FALSE` = "#FFFFFF"), guide = "none") +
+    geom_tile(colour = GRUND, linewidth = 1) +
     scale_fill_gradientn(colours = SKALA_SCHLECHT, limits = c(0, 1), labels = percent_format(),
                          name = NULL) +
     scale_y_discrete(limits = rev(c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"))) +
     labs(x = "Abfahrtsstunde am Startbahnhof", y = NULL,
-         subtitle = "Zahl = Prozent der Fahrten mit Problemen (Ausfall, Teilausfall, ab 4 Min verspätet)",
-         caption = "Blasse Felder: weniger als 3 Fahrten, noch wenig aussagekräftig.") +
+         subtitle = "Farbe = Anteil der Fahrten mit Problemen (Ausfall, Teilausfall, ab 4 Min verspätet)") +
     thema() + theme(panel.grid = element_blank(), legend.key.width = unit(40, "pt"))
 }
 
@@ -254,10 +247,11 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL) {
                colour = FARBEN[["teil"]], size = 3.4, stroke = 1.6) +
     scale_colour_manual(values = farben, breaks = c(names(KATEGORIEN)[1:5], "offen"),
                         labels = c(KATEGORIEN[1:5], offen = "noch unterwegs"), aesthetics = c("colour", "fill")) +
-    scale_y_reverse(breaks = st$y, labels = st$name, expand = expansion(0.03)) +
+    scale_y_reverse(breaks = st$y, labels = st$name, expand = expansion(0.03),
+                    sec.axis = dup_axis()) +
     scale_x_datetime(date_labels = "%H:%M",
-                     date_breaks = if (stunden > 12) "2 hours" else "1 hour",
-                     date_minor_breaks = "1 hour",
+                     date_breaks = "1 hour",
+                     date_minor_breaks = "30 min",
                      timezone = TZ) +
     coord_cartesian(xlim = xr, clip = "on") +
     labs(x = NULL, y = NULL,
