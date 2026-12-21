@@ -59,22 +59,3 @@ table.tab tbody tr:last-child td { border-bottom: 0; }
 .panel-tabset .nav-link { font-weight: 600; }
 
 .fuss-info { border-top: 1px solid var(--linie); margin-top: 40px; padding-top: 24px; font-size: 15px; color: #3A3E47; }
-
-/* Tagesansicht: Haltenamen fest links, Grafik seitlich scrollbar */
-.bfp { display: flex; background: #fff; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; margin: 12px 0 20px; }
-.bfp-halte { flex: none; border-right: 1px solid #ECEAE3; }
-.scroll-x { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
-.bfp img { height: 500px !important; width: auto !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; display: block; }
-.bfp .quarto-figure, .bfp figure, .bfp p, .bfp .cell-output-display { margin: 0 !important; }
-.bfp figcaption { display: none; }
-.bfp-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 8px 0 16px; }
-.bfp-legende br { flex-basis: 100%; content: ""; }
-.lg { display: inline-flex; align-items: center; gap: 7px; }
-.lg-zeichen { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--c); }
-.lg.duenn .lg-zeichen { border-top: 1.5px dashed var(--c); }
-.lg.strich .lg-zeichen { border-top: 3px dashed var(--c); }
-.lg.jetzt .lg-zeichen { width: 13px; height: 13px; border: 2px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--c); }
-.lg.kreis .lg-zeichen { width: 10px; height: 10px; border: 2.5px solid var(--c); border-radius: 50%; }
-.lg.kreuz .lg-zeichen { width: 12px; height: 12px; border: 0; background:
-  linear-gradient(45deg, transparent 42%, var(--c) 42%, var(--c) 58%, transparent 58%),
-  linear-gradient(-45deg, transparent 42%, var(--c) 42%, var(--c) 58%, transparent 58%); }

@@ -16,6 +16,29 @@ tage <- sort(unique(f$datum), decreasing = TRUE)[1:min(7, length(unique(f$datum)
 
 Jede Linie ist ein Zug: oben Xanten, unten Duisburg Hbf. Gestrichelt der Fahrplan, durchgezogen die tatsächliche Fahrt, beide in der Farbe des Ergebnisses. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
 
+```{=html}
+<style>
+/* Tagesansicht: Haltenamen fest links, Grafik seitlich scrollbar */
+.bfp { display: flex; background: #fff; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; margin: 12px 0 20px; }
+.bfp-halte { flex: none; border-right: 1px solid #ECEAE3; }
+.bfp-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
+.bfp img { height: 500px !important; width: auto !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; display: block; }
+.bfp .quarto-figure, .bfp figure, .bfp p, .bfp .cell-output-display { margin: 0 !important; }
+.bfp figcaption { display: none; }
+.bfp-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 8px 0 16px; }
+.bfp-legende br { flex-basis: 100%; content: ""; }
+.lg { display: inline-flex; align-items: center; gap: 7px; }
+.lg-zeichen { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--c); }
+.lg.duenn .lg-zeichen { border-top: 1.5px dashed var(--c); }
+.lg.strich .lg-zeichen { border-top: 3px dashed var(--c); }
+.lg.jetzt .lg-zeichen { width: 13px; height: 13px; border: 2px solid #fff; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--c); }
+.lg.kreis .lg-zeichen { width: 10px; height: 10px; border: 2.5px solid var(--c); border-radius: 50%; }
+.lg.kreuz .lg-zeichen { width: 12px; height: 12px; border: 0; background:
+  linear-gradient(45deg, transparent 42%, var(--c) 42%, var(--c) 58%, transparent 58%),
+  linear-gradient(-45deg, transparent 42%, var(--c) 42%, var(--c) 58%, transparent 58%); }
+</style>
+```
+
 ```{r}
 legende_bildfahrplan()
 ```
@@ -53,7 +76,7 @@ for (i in seq_along(tage)) {
       as.numeric(difftime(letzte, von, units = "mins")) / as.numeric(difftime(bis, von, units = "mins")) else NA
     cat('\n\n::: {.bfp}\n\n::: {.bfp-halte}\n\n',
         sprintf('![](%s){fig-alt="Haltestellen der RB31"}\n\n:::\n\n', b$halte),
-        sprintf('::: {.scroll-x %s}\n\n', if (!is.na(anteil)) sprintf('data-position="%.3f"', min(max(anteil, 0), 1)) else ""),
+        sprintf('::: {.bfp-scroll %s}\n\n', if (!is.na(anteil)) sprintf('data-position="%.3f"', min(max(anteil, 0), 1)) else ""),
         sprintf('![](%s){fig-alt="Bildfahrplan der RB31 am %s"}\n\n:::\n\n:::\n\n', b$grafik, format(t, "%d.%m.%Y")),
         sep = "")
   }
@@ -68,7 +91,7 @@ for (i in seq_along(tage)) {
 <script>
 // Heute: zur zuletzt erfassten Fahrt scrollen
 document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".scroll-x[data-position]").forEach((box) => {
+  document.querySelectorAll(".bfp-scroll[data-position]").forEach((box) => {
     const img = box.querySelector("img");
     const p = parseFloat(box.dataset.position);
     // zuletzt erfasste Fahrt etwa bei drei Vierteln der sichtbaren Breite

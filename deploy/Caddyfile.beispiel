@@ -12,4 +12,7 @@ static.252.157.104.178.clients.your-server.de {
 		Referrer-Policy no-referrer
 		-Server
 	}
+	# Browser sollen nach jedem Neubau prüfen, ob es neue Seiten/Styles gibt
+	@seite path *.html *.css *.js /
+	header @seite Cache-Control "no-cache"
 }
