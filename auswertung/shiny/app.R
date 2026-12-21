@@ -94,7 +94,7 @@ server <- function(input, output, session) {
       spaet = f |> filter(versp_an >= SCHWELLE_NRW),
       stark = f |> filter(versp_an >= 30),
       f)
-    f |> arrange(soll_ab)
+    f |> sortierzeit(daten(), f = _) |> arrange(sortierzeit, zugnr) |> select(-sortierzeit)
   })
 
   output$k_n <- renderText(zahl(nrow(auswertbar(gefiltert()))))
@@ -109,7 +109,7 @@ server <- function(input, output, session) {
     gefiltert() |> transmute(
       Datum = format(datum, "%d.%m."), Zug = zugnr,
       Richtung = ifelse(richtung == "x2d", "→ Duisburg", "→ Xanten"),
-      `Soll ab` = format(soll_ab, "%H:%M"),
+      `Soll ab` = hhmm(soll_ab),
       `Ist an` = ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M")),
       `Versp.` = versp_an,
       Status = unname(STATUS_TEXT[status]),

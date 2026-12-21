@@ -343,16 +343,29 @@ legende_bildfahrplan <- function() {
     sp(FARBEN[["teil"]], "endete vorzeitig", "kreuz"), sp(TINTE, "ausgefallen", "duenn"))
 }
 
+# Zeit zum Sortieren: Soll-Abfahrt; fehlt sie (z. B. Bus statt Zug, nur Ankunft bekannt),
+# der früheste Soll-Halt der Fahrt, sonst Soll-Ankunft minus übliche Fahrzeit.
+sortierzeit <- function(d, f) {
+  frueh <- d$halte |> filter(trip_key %in% f$trip_key, !is.na(soll)) |>
+    group_by(trip_key) |> summarise(erster_halt = min(soll), .groups = "drop")
+  fahrzeit <- stats::median(as.numeric(difftime(d$fahrten$soll_an, d$fahrten$soll_ab, units = "secs")), na.rm = TRUE)
+  if (!is.finite(fahrzeit)) fahrzeit <- 45 * 60
+  f |> left_join(frueh, by = "trip_key") |>
+    mutate(sortierzeit = coalesce(soll_ab, erster_halt, soll_an - fahrzeit)) |>
+    select(-erster_halt)
+}
+
+hhmm <- function(x) ifelse(is.na(x), "–", format(x, "%H:%M"))
+
 tabelle_tag <- function(d, tag) {
   d$fahrten |> filter(datum == tag) |>
-    arrange(soll_ab) |>
+    sortierzeit(d, f = _) |>
+    arrange(sortierzeit, zugnr) |>
     transmute(
       Zug = zugnr,
       Richtung = richtung_text,
-      `Abfahrt Soll → Ist` = paste(format(soll_ab, "%H:%M"), "→",
-                                  ifelse(is.na(ist_ab), "–", format(ist_ab, "%H:%M"))),
-      `Ankunft Soll → Ist` = paste(format(soll_an, "%H:%M"), "→",
-                                  ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M"))),
+      `Abfahrt Soll → Ist` = paste(hhmm(soll_ab), "→", hhmm(ist_ab)),
+      `Ankunft Soll → Ist` = paste(hhmm(soll_an), "→", hhmm(ist_an)),
       `Verspätung` = ifelse(is.na(versp_an), "–", paste(versp_an, "Min")),
       Status = case_when(
         status == "angekommen" ~ "angekommen",
