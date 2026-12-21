@@ -15,7 +15,7 @@ Xanten ↔ Duisburg Hbf, mit nachprüfbarem Archiv und öffentlicher Auswertung.
 GitHub (main) ──► Server holt alle 10 Min. neue Versionen (rb31-update.timer)
                    ├─ Test mit simulierten Daten, erst dann Umschalten
                    ├─ Tracker alle 5 Min. (rb31-tracker.timer)  ──► ~/rb31-data
-                   └─ Website stündlich (rb31-website.timer)    ──► /var/www/rb31 ──► Caddy (HTTPS)
+                   └─ Website alle 10 Min (rb31-website.timer) ──► /var/www/rb31 ──► Caddy (HTTPS)
 ```
 
 Der Server holt sich neue Versionen selbst. Er braucht dafür keine Zugangsdaten zu GitHub

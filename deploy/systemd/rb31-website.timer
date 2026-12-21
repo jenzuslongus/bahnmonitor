@@ -1,8 +1,9 @@
 [Unit]
-Description=RB31-Monitor: Website stündlich neu bauen
+Description=RB31-Monitor: Website alle 10 Minuten neu bauen
 
 [Timer]
-OnCalendar=*-*-* *:07:00
+# 2 Minuten versetzt, damit nicht alles zur vollen Minute startet
+OnCalendar=*-*-* *:02/10:00
 Persistent=true
 
 [Install]

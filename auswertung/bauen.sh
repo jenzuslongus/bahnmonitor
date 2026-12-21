@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Baut die öffentliche Website aus den aktuellen Daten neu.
-# Aufruf per Timer (z. B. stündlich), siehe systemd/rb31-website.*
+# Aufruf per Timer (alle 10 Minuten), siehe systemd/rb31-website.*
 set -euo pipefail
 HIER="$(cd "$(dirname "$0")" && pwd)"
 : "${RB31_DATA:=$HOME/rb31-data}"

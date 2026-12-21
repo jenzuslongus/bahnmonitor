@@ -28,6 +28,8 @@ if ! git diff --quiet "$alt" "$neu" -- deploy/systemd; then
   mkdir -p "$UNITS"
   cp deploy/systemd/*.service deploy/systemd/*.timer "$UNITS/"
   systemctl --user daemon-reload
+  # laufende Timer neu starten, damit geänderte Zeitpläne sofort gelten
+  systemctl --user try-restart rb31-tracker.timer rb31-website.timer rb31-update.timer || true
   echo "systemd-Units aktualisiert"
 fi
 

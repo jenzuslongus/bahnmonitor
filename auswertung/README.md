@@ -2,7 +2,7 @@
 
 Zwei Teile, beide in R:
 
-- **`website/`**: öffentliche Seite (Quarto). Wird stündlich aus den Daten neu gebaut und ist danach eine
+- **`website/`**: öffentliche Seite (Quarto). Wird alle 10 Minuten aus den Daten neu gebaut und ist danach eine
   rein statische Seite: ohne Server-Logik, ohne Cookies, ohne Google-Schriften. Seiten: Übersicht,
   Muster, Tagesansicht (letzte 7 Tage mit Bildfahrplan), Was passiert ist, Daten & Methodik, Impressum, Datenschutz.
 - **`shiny/`**: interner Nachweis-Explorer mit Filtern, Fahrtenliste, Halten, Verlauf der Meldungen,
