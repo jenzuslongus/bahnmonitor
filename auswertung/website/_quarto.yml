@@ -26,6 +26,7 @@ website:
         text: Daten & Methodik
   page-footer:
     left: "RB31-Monitor · unabhängiges Fahrgastprojekt · kein Angebot der DB, des VRR oder der RheinRuhrBahn"
+    center: "Version [{{< env RB31_COMMIT >}}]({{< env RB31_REPO >}}/commit/{{< env RB31_COMMIT >}}) vom {{< env RB31_STAND >}} · gebaut {{< env RB31_GEBAUT >}}"
     right:
       - href: impressum.qmd
         text: Impressum
