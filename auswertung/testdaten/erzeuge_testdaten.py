@@ -103,7 +103,9 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
     grow = rnd.uniform(0.0, 0.25) * stress
     delays = [max(0, round(base + grow * k + rnd.uniform(-1, 1))) for k in range(len(order))]
     final = jetzt > start + dt.timedelta(minutes=45) + dt.timedelta(hours=3)
-    if start + dt.timedelta(minutes=45) > jetzt and status == "angekommen":
+    if start > jetzt and status == "angekommen":
+        status = "geplant"
+    elif start + dt.timedelta(minutes=45) > jetzt and status == "angekommen":
         status = "ausstehend"
     rec = {"trip_key": key, "datum": d.isoformat(), "richtung": richtung, "zugnr": no}
     for k, i in enumerate(order):

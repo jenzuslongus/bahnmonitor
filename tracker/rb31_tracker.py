@@ -461,6 +461,9 @@ def trips(con, von=None, bis=None):
             # Zielhalt liegt noch außerhalb des Abfragefensters -> nicht als Lücke werten
             soll = (o or d)["planned"]
             status = "ausstehend" if t_now < iso(soll) + FINAL_AFTER else "unvollständig (Halt nicht erfasst)"
+        elif not d_c and iso(d["actual"] or d["planned"]) > t_now:
+            # Ankunft (laut Prognose) liegt noch in der Zukunft
+            status = "ausstehend"
         elif d_c:
             ende = stops.get(d["differing_destination"] or "", "")
             status = "Teilausfall – Ziel nicht erreicht" + (f" (endet {ende})" if ende else "")
@@ -469,6 +472,11 @@ def trips(con, von=None, bis=None):
             status = "Teilausfall – nicht ab Startbahnhof, Ziel erreicht" + (f" (beginnt {beginn})" if beginn else "")
         else:
             status = "angekommen"
+        # noch nicht abgefahren? (bei spätem Beginn zählt die Abfahrt am tatsächlichen Startbahnhof)
+        ab_ev = o if (o and not o_c) else ev.get(("START", "dp"))
+        if status == "ausstehend" and ab_ev and not ab_ev["cancelled"] \
+                and iso(ab_ev["actual"] or ab_ev["planned"]) > t_now:
+            status = "geplant"
         dep_delay = minutes(o["planned"], o["actual"]) if o and not o_c else None
         arr_delay = minutes(d["planned"], d["actual"]) if d and not d_c else None
         if sev:   # Bus statt Zug: nicht als pünktliche Zugankunft werten
@@ -489,6 +497,8 @@ def trips(con, von=None, bis=None):
             code = "ersatzverkehr"
         elif status == "ausgefallen":
             code = "ausgefallen"
+        elif status == "geplant":
+            code = "geplant"
         elif status.startswith("ausstehend"):
             code = "ausstehend"
         elif status.startswith("unvollständig"):

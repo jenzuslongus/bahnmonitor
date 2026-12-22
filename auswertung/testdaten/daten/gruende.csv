@@ -2698,12 +2698,11 @@ trip_key,art,code,text
 26013@2026-12-18T06:23:00+01:00,hinweis,,Hinweis: Bei einigen Fahrten der Linie RB 31 kommt es zu einem verminderten Platzangebot.
 26017@2026-12-18T08:01:00+01:00,grund,54,Verfügbarkeit der Gleise derzeit eingeschränkt
 26017@2026-12-18T08:01:00+01:00,grund,48,Verspätung aus vorheriger Fahrt
+26021@2026-12-18T10:01:00+01:00,grund,44,Warten auf einen entgegenkommenden Zug
+26010@2026-12-18T05:10:00+01:00,grund,47,verspätete Bereitstellung des Zuges
 26010@2026-12-18T05:10:00+01:00,grund,44,Warten auf einen entgegenkommenden Zug
-26010@2026-12-18T05:10:00+01:00,grund,38,Reparatur an der Strecke
-26012@2026-12-18T06:10:00+01:00,grund,43,Verspätung eines vorausfahrenden Zuges
-26012@2026-12-18T06:40:00+01:00,grund,48,Verspätung aus vorheriger Fahrt
-26012@2026-12-18T06:40:00+01:00,hinweis,,Hinweis: Bei einigen Fahrten der Linie RB 31 kommt es zu einem verminderten Platzangebot.
-26014@2026-12-18T07:10:00+01:00,grund,44,Warten auf einen entgegenkommenden Zug
-26014@2026-12-18T07:10:00+01:00,hinweis,,Hinweis: Bei einigen Fahrten der Linie RB 31 kommt es zu einem verminderten Platzangebot.
+26012@2026-12-18T06:10:00+01:00,grund,54,Verfügbarkeit der Gleise derzeit eingeschränkt
+26014@2026-12-18T07:10:00+01:00,grund,38,Reparatur an der Strecke
 26016@2026-12-18T08:10:00+01:00,grund,47,verspätete Bereitstellung des Zuges
 26018@2026-12-18T09:10:00+01:00,grund,44,Warten auf einen entgegenkommenden Zug
+26020@2026-12-18T10:10:00+01:00,grund,38,Reparatur an der Strecke

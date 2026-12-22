@@ -22,7 +22,7 @@ DB <- file.path(DATA, "rb31.sqlite")
 
 STATUS_TEXT <- c(angekommen = "angekommen", ausgefallen = "ausgefallen", ersatzverkehr = "Bus statt Zug",
                  teilausfall_ziel = "endete vorzeitig", teilausfall_start = "begann später",
-                 ausstehend = "unterwegs", unvollstaendig = "unvollständig")
+                 ausstehend = "unterwegs", geplant = "noch nicht abgefahren", unvollstaendig = "unvollständig")
 
 lade <- function() rb31_laden(EXPORT)
 

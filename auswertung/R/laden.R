@@ -22,6 +22,9 @@ KATEGORIEN <- c(
   teil       = "Teilausfall",
   ausfall    = "ausgefallen oder Bus"
 )
+# Kurzformen für Kacheln
+KATEGORIEN_KURZ <- c(puenktlich = "pünktlich", leicht = "4–9 Min zu spät", deutlich = "10–29 Min zu spät",
+                     stark = "ab 30 Min zu spät", teil = "Teilausfall", ausfall = "Ausfall oder Bus")
 
 FARBEN <- c(
   puenktlich = "#2E6DB4",

@@ -56,6 +56,9 @@ table.tab tbody tr:last-child td { border-bottom: 0; }
 .chip.lila { background: #EBE2F5; color: #4E2D7A; }
 .chip.schwarz { background: #E2E1DC; color: var(--tinte); }
 .chip.rot { background: #F8D9CF; color: #7A2412; }
+.chip.hell { background: transparent; color: var(--grau); border: 1px dashed #C9C6BC; }
 .panel-tabset .nav-link { font-weight: 600; }
 
 .fuss-info { border-top: 1px solid var(--linie); margin-top: 40px; padding-top: 24px; font-size: 15px; color: #3A3E47; }
+/* sechs Kacheln: Titel einzeilig, damit die Zahlen auf einer Höhe stehen */
+.kacheln.sechs .kachel-titel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

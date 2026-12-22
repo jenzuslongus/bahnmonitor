@@ -19,6 +19,13 @@ schrift <- function() {
 }
 SCHRIFT <- schrift()
 
+# Legende im Diagramm (unten rechts ist bei absteigenden Balken Platz); läuft mit ggplot2 3.4 und 3.5+
+legende_innen <- function(pos) {
+  if (utils::packageVersion("ggplot2") >= "3.5.0")
+    theme(legend.position = "inside", legend.position.inside = pos, legend.justification = pos)
+  else theme(legend.position = pos, legend.justification = pos)
+}
+
 thema <- function(base = 13) {
   theme_minimal(base_size = base, base_family = SCHRIFT) +
     theme(
@@ -221,8 +228,11 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   h <- h |> mutate(kat = as.character(kat)) |>
     group_by(trip_key, pos) |> arrange(art != "ab", .by_group = TRUE) |> slice(1) |> ungroup()
   # Fahrende Züge: Farbe nach der Verspätung am zuletzt erreichten Halt
-  laufend <- h |> filter(is.na(kat), !is.na(ist), ist <= jetzt) |>
-    group_by(trip_key) |> slice_max(ist, n = 1, with_ties = FALSE) |>
+  # (noch nicht abgefahrene Züge: nach der prognostizierten Verspätung am ersten Halt)
+  laufend <- h |> filter(is.na(kat), !is.na(ist)) |>
+    group_by(trip_key) |>
+    filter(if (any(ist <= jetzt)) ist <= jetzt else ist == min(ist)) |>
+    slice_max(ist, n = 1, with_ties = FALSE) |>
     summarise(kat_lauf = kat_aus_minuten(as.numeric(difftime(ist, soll, units = "mins"))))
   h <- h |> left_join(laufend, by = "trip_key") |>
     mutate(kat = coalesce(kat, kat_lauf, "puenktlich")) |> select(-kat_lauf)
@@ -261,7 +271,7 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   start_regulaer <- rand |> filter(p0 %in% enden_pos, x0 <= jetzt)
   start_spaet <- rand |> filter(!p0 %in% enden_pos, x0 <= jetzt)
   ende_regulaer <- rand |> filter(p1 %in% enden_pos, x1 <= jetzt)
-  ende_vorzeitig <- rand |> filter(!p1 %in% enden_pos, status != "ausstehend")
+  ende_vorzeitig <- rand |> filter(!p1 %in% enden_pos, !status %in% c("ausstehend", "geplant"))
   ausgefallen <- plan |> filter(status %in% c("ausgefallen", "ersatzverkehr"))
 
   xr <- range(c(h$soll, h$ist), na.rm = TRUE)
@@ -370,6 +380,7 @@ tabelle_tag <- function(d, tag) {
       Status = case_when(
         status == "angekommen" ~ "angekommen",
         status == "ausstehend" ~ "unterwegs",
+        status == "geplant" ~ "noch nicht abgefahren",
         status == "ausgefallen" ~ "ausgefallen",
         status == "ersatzverkehr" ~ "Bus statt Zug",
         status == "teilausfall_ziel" ~ paste0("endete in ", endete_in,
@@ -392,6 +403,8 @@ grafik_ergebnis <- function(f) {
     theme_void(base_family = SCHRIFT) +
     theme(legend.position = "top", legend.title = element_blank(),
           legend.text = element_text(size = 11, colour = TINTE),
+          legend.box.spacing = unit(14, "pt"),
+          plot.margin = margin(18, 0, 10, 0),
           plot.background = element_rect(fill = GRUND, colour = NA))
 }
 
@@ -414,8 +427,12 @@ grafik_gruende <- function(d, top = 8) {
                       breaks = intersect(c("infra", "betrieb", "evu", "extern"), g$bereich),
                       labels = function(b) unname(ZUSTAENDIG_TEXT[b])) +
     scale_x_continuous(labels = percent_format(), expand = expansion(c(0, 0.12))) +
+    guides(fill = guide_legend(ncol = 1)) +
     labs(x = NULL, y = NULL, subtitle = "Anteil der Fahrten mit Problemen, bei denen die DB diesen Grund nannte") +
-    thema() + theme(panel.grid.major.y = element_blank())
+    thema() + theme(panel.grid.major.y = element_blank(),
+                    legend.background = element_rect(fill = "#FFFFFF", colour = NA),
+                    legend.margin = margin(6, 8, 6, 8)) +
+    legende_innen(c(0.99, 0.02))
 }
 
 anteile_zustaendig <- function(d) {
@@ -431,7 +448,7 @@ grafik_zustaendig <- function(d) {
   a$bereich <- factor(a$bereich, levels = rev(a$bereich))
   ggplot(a, aes(p, "a", fill = bereich)) +
     geom_col(width = 0.6) +
-    geom_text(aes(label = prozent(p)), position = position_stack(vjust = 0.5), family = SCHRIFT,
+    geom_text(aes(label = ifelse(p >= 0.08, prozent(p), "")), position = position_stack(vjust = 0.5), family = SCHRIFT,
               size = 4.2, fontface = "bold", colour = "#FFFFFF") +
     scale_fill_manual(values = c(infra = "#1F5FA8", betrieb = "#5E8BC0", evu = "#C55A1E",
                                  extern = "#6F6D66"), labels = ZUSTAENDIG_TEXT,
@@ -440,6 +457,8 @@ grafik_zustaendig <- function(d) {
     theme_void(base_family = SCHRIFT) +
     theme(legend.position = "bottom", legend.title = element_blank(),
           legend.text = element_text(size = 11, colour = TINTE),
+          legend.box.spacing = unit(12, "pt"),
+          plot.margin = margin(10, 0, 18, 0),
           plot.background = element_rect(fill = GRUND, colour = NA))
 }
 

@@ -54,14 +54,16 @@ wt <- c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 for (i in seq_along(tage)) {
   t <- tage[i]
   ft <- f |> filter(datum == t)
-  kt <- kennzahlen(ft)
   cat("\n\n## ", wt[wday(t, week_start = 1)], " ", format(t, "%d.%m."), "\n\n", sep = "")
   cat('<p class="chips">',
       sprintf('<span class="chip dunkel">%d Fahrten</span>', nrow(ft)),
       sprintf('<span class="chip blau">%d pünktlich</span>', sum(ft$kat == "puenktlich", na.rm = TRUE)),
       sprintf('<span class="chip lila">%d nur Teilstrecke</span>', sum(ft$kat == "teil", na.rm = TRUE)),
       sprintf('<span class="chip schwarz">%d ausgefallen</span>', sum(ft$kat == "ausfall", na.rm = TRUE)),
-      if (!is.na(kt$versp_max) && is.finite(kt$versp_max)) sprintf('<span class="chip rot">max. %d Min zu spät</span>', kt$versp_max),
+      if (length(vmax <- ft$versp_an[ft$status %in% c("angekommen", "teilausfall_start") & !is.na(ft$versp_an)]))
+        sprintf('<span class="chip rot">max. %d Min zu spät</span>', max(vmax)),
+      if ((n_offen <- sum(ft$status %in% c("ausstehend", "geplant"))) > 0)
+        sprintf('<span class="chip hell">%d unterwegs oder noch nicht abgefahren</span>', n_offen),
       "</p>\n\n")
   # Ganzer Betriebstag in einer Zeile, immer gleicher Ausschnitt. Haltenamen als eigenes
   # Bild links daneben, damit sie beim seitlichen Scrollen stehen bleiben.

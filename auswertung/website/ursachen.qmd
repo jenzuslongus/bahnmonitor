@@ -23,7 +23,7 @@ grafik_ergebnis(f)
 ```{r}
 n <- kg$pro_kategorie
 htmltools::div(class = "kacheln sechs", lapply(names(KATEGORIEN), function(k)
-  kachel(KATEGORIEN[[k]], zahl(n[[k]]), prozent(n[[k]] / kg$n, 1))))
+  kachel(KATEGORIEN_KURZ[[k]], zahl(n[[k]]), prozent(n[[k]] / kg$n, 1))))
 ```
 
 ::: {.zweispaltig}
