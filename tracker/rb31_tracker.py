@@ -432,6 +432,14 @@ def zugname(e):
     return name if not no or no in name else f"{name} ({no})"
 
 
+def erster_zwischenhalt(ev):
+    """Erster Zwischenhalt mit nicht ausgefallener Abfahrt (aus den Tafeln der Zwischenhalte)."""
+    kand = sorted((r["planned"], st[4:], r) for (st, k), r in ev.items()
+                  if st.startswith("VIA:") and k == "dp" and r["planned"]
+                  and not (r["cancelled"] or r["journey_cancelled"]))
+    return (kand[0][1], kand[0][2]) if kand else (None, None)
+
+
 def trips(con, von=None, bis=None):
     stops = {r["eva"]: r["name"] for r in con.execute("SELECT * FROM stops")}
     by = {}
@@ -452,6 +460,12 @@ def trips(con, von=None, bis=None):
         any_ev = o or d
         sev = any_ev["replacement"] not in (None, "REGIONAL_TRAIN")
         o_c = bool(o and (o["cancelled"] or o["journey_cancelled"]))
+        # tatsächlicher Startbahnhof bei spätem Beginn: Angabe der DB, sonst erster bediente Zwischenhalt
+        start_eva, via_ab = None, None
+        if o_c:
+            start_eva = (o and o["differing_origin"]) or (d and d["differing_origin"])
+            if not start_eva:
+                start_eva, via_ab = erster_zwischenhalt(ev)
         d_c = bool(d and (d["cancelled"] or d["journey_cancelled"]))
         if sev:
             status = f"Ersatzverkehr ({any_ev['replacement'].title()})"
@@ -469,12 +483,12 @@ def trips(con, von=None, bis=None):
             ende = stops.get(d["differing_destination"] or "", "")
             status = "Teilausfall – Ziel nicht erreicht" + (f" (endet {ende})" if ende else "")
         elif o_c:
-            beginn = stops.get(o["differing_origin"] or "", "")
+            beginn = stops.get(start_eva or "", "")
             status = "Teilausfall – nicht ab Startbahnhof, Ziel erreicht" + (f" (beginnt {beginn})" if beginn else "")
         else:
             status = "angekommen"
         # noch nicht abgefahren? (bei spätem Beginn zählt die Abfahrt am tatsächlichen Startbahnhof)
-        ab_ev = o if (o and not o_c) else ev.get(("START", "dp"))
+        ab_ev = o if (o and not o_c) else (ev.get(("START", "dp")) or via_ab)
         if status == "ausstehend" and ab_ev and not ab_ev["cancelled"] \
                 and iso(ab_ev["actual"] or ab_ev["planned"]) > t_now:
             status = "geplant"
@@ -487,7 +501,7 @@ def trips(con, von=None, bis=None):
         e_c = bool(e_ev and e_ev["cancelled"])
         end_delay = minutes(e_ev["planned"], e_ev["actual"]) if e_ev and not e_c else None
         # Abfahrt am tatsächlichen Startbahnhof bei spätem Beginn
-        s_ev = ev.get(("START", "dp")) if o_c and not sev else None
+        s_ev = (ev.get(("START", "dp")) or via_ab) if o_c and not sev else None
         s_c = bool(s_ev and s_ev["cancelled"])
         start_delay = minutes(s_ev["planned"], s_ev["actual"]) if s_ev and not s_c else None
         plan_arr = d["planned"] if d else None
@@ -524,7 +538,7 @@ def trips(con, von=None, bis=None):
             "ende_soll": e_ev["planned"] if e_ev else None,
             "ende_ist": e_ev["actual"] if e_ev and not e_c else None,
             "versp_ende": end_delay,
-            "startete_in": stops.get(o["differing_origin"] or "") if o_c and o else None,
+            "startete_in": stops.get(start_eva or "", start_eva) if o_c and o else None,
             "start_soll": s_ev["planned"] if s_ev else None,
             "start_ist": s_ev["actual"] if s_ev and not s_c else None,
             "versp_start": start_delay,
@@ -543,7 +557,7 @@ def trips(con, von=None, bis=None):
             "Ankunft Verspätung (Min)": "" if arr_delay is None else arr_delay,
             "Ist-Quelle Ankunft": IST_QUELLE.get(d["time_type"], d["time_type"] or "") if d and not d_c else "",
             "Status": status,
-            "Startete in": stops.get(o["differing_origin"] or "", o["differing_origin"] or "") if o_c and o else "",
+            "Startete in": stops.get(start_eva or "", start_eva or "") if o_c and o else "",
             "Abfahrt dort Soll": s_ev["planned"][11:16] if s_ev else "",
             "Abfahrt dort Ist": ("ausgefallen" if s_c else (s_ev["actual"] or "")[11:16]) if s_ev else "",
             "Abfahrtsverspätung dort (Min)": "" if start_delay is None else start_delay,

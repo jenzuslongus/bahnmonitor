@@ -47,13 +47,25 @@ grafik_zustaendig(d)
 ```
 
 Zuordnung nach dem von der DB gemeldeten Grund. Das ist eine grobe Einordnung, keine amtliche Schuldzuweisung. **Infrastruktur**: Gleise, Signale, Stellwerke, Baustellen. **Betriebsablauf**: Warten auf Gegenzüge und Folgeverspätungen auf der teils eingleisigen Strecke. **Betreiber**: Fahrzeuge, Personal, Bereitstellung.
+:::
+:::
 
 ## Wo Züge nicht die ganze Strecke fuhren
 
+::: {.zweispaltig}
+::: {.spalte}
 ```{r}
 #| fig-width: 5.5
-#| fig-height: 2.4
-g <- grafik_enden(f); if (!is.null(g)) g
+#| fig-height: 2.6
+grafik_enden(f, "x2d")
+```
+:::
+
+::: {.spalte}
+```{r}
+#| fig-width: 5.5
+#| fig-height: 2.6
+grafik_enden(f, "d2x")
 ```
 :::
 :::

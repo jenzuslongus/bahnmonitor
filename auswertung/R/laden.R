@@ -41,7 +41,7 @@ RICHTUNG <- c(x2d = "Xanten → Duisburg Hbf", d2x = "Duisburg Hbf → Xanten")
 # Grobe Einordnung nach dem gemeldeten Grund, keine amtliche Schuldzuweisung.
 ZUSTAENDIG <- c(
   "17" = "infra", "18" = "infra", "31" = "infra", "33" = "infra", "34" = "infra",
-  "35" = "infra", "38" = "infra", "40" = "infra", "42" = "infra", "54" = "infra",
+  "35" = "infra", "38" = "infra", "40" = "infra", "41" = "infra", "42" = "infra", "54" = "infra",
   "64" = "infra",
   "21" = "betrieb", "43" = "betrieb", "44" = "betrieb", "45" = "betrieb",
   "46" = "betrieb", "48" = "betrieb", "56" = "betrieb", "57" = "betrieb", "58" = "betrieb",

@@ -416,7 +416,7 @@ grafik_ergebnis <- function(f) {
     theme(legend.position = "top", legend.title = element_blank(),
           legend.text = element_text(size = 11, colour = TINTE),
           legend.box.spacing = unit(14, "pt"),
-          plot.margin = margin(18, 0, 10, 0),
+          plot.margin = margin(18, 20, 10, 20),
           plot.background = element_rect(fill = GRUND, colour = NA))
 }
 
@@ -475,19 +475,30 @@ grafik_zustaendig <- function(d) {
 }
 
 # 10 Vorzeitige Enden --------------------------------------------------------
-grafik_enden <- function(f) {
-  e <- auswertbar(f) |>
-    mutate(ort = case_when(status == "teilausfall_ziel" ~ paste("endete in", endete_in),
-                           status == "teilausfall_start" ~ paste("begann in", startete_in))) |>
+grafik_enden <- function(f, richtung = NULL) {
+  e <- auswertbar(f)
+  if (!is.null(richtung)) e <- e |> filter(.data$richtung == !!richtung)
+  e <- e |>
+    mutate(ort = case_when(
+      status == "teilausfall_ziel" ~ paste("endete in", coalesce(endete_in, "unbekanntem Ort")),
+      status == "teilausfall_start" ~ paste("begann in", coalesce(startete_in, "unbekanntem Ort")))) |>
     filter(!is.na(ort)) |> count(ort, sort = TRUE)
-  if (!nrow(e)) return(NULL)
+  titel <- if (!is.null(richtung)) unname(RICHTUNG[richtung]) else NULL
+  if (!nrow(e)) {
+    return(ggplot() + annotate("text", x = 0, y = 0, label = "keine Teilausfälle", family = SCHRIFT,
+                               size = 4.2, colour = GRAU) +
+             labs(subtitle = titel) + theme_void(base_family = SCHRIFT) +
+             theme(plot.subtitle = element_text(face = "bold", size = 13, colour = TINTE),
+                   plot.margin = margin(10, 14, 10, 14)))
+  }
   ggplot(e, aes(n, factor(ort, levels = rev(ort)))) +
     geom_col(fill = FARBEN[["teil"]], width = 0.6) +
     geom_text(aes(label = n), hjust = -0.3, family = SCHRIFT, size = 3.8) +
     scale_x_continuous(expand = expansion(c(0, 0.15))) +
-    labs(x = NULL, y = NULL) +
+    labs(x = NULL, y = NULL, subtitle = titel) +
     thema() + theme(panel.grid.major.y = element_blank(), axis.text.x = element_blank(),
-                    panel.grid = element_blank())
+                    panel.grid = element_blank(),
+                    plot.subtitle = element_text(face = "bold", size = 13, colour = TINTE))
 }
 
 # 11 Wochenbilanz für Social Media (1080 × 1080) ----------------------------
