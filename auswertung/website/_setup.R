@@ -3,9 +3,9 @@ invisible(suppressWarnings(Sys.setlocale("LC_ALL", "C.UTF-8")))
 ordner <- normalizePath(file.path(getwd(), ".."))
 source(file.path(ordner, "R", "laden.R"), encoding = "UTF-8")
 source(file.path(ordner, "R", "grafiken.R"), encoding = "UTF-8")
-EXPORT <- Sys.getenv("RB31_EXPORT", file.path(ordner, "testdaten", "daten"))
-ZIEL <- suppressWarnings(as.numeric(Sys.getenv("RB31_ZIELWERT", NA)))  # z. B. 0.9
-d <- rb31_laden(EXPORT)
+EXPORT <- Sys.getenv("BM_EXPORT", file.path(ordner, "testdaten", "rb31"))
+ZIEL <- suppressWarnings(as.numeric(Sys.getenv("BM_ZIELWERT", NA)))  # z. B. 0.9
+d <- bm_laden(EXPORT)
 f <- d$fahrten
 f_fertig <- auswertbar(f)
 if (!nrow(f_fertig)) stop("Noch keine abgeschlossenen Fahrten im Export – die Website wird erst gebaut, wenn Daten da sind.")

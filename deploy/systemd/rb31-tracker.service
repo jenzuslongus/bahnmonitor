@@ -1,9 +1,0 @@
-[Unit]
-Description=RB31-Monitor: Echtzeitdaten abfragen
-Wants=network-online.target
-After=network-online.target
-
-[Service]
-Type=oneshot
-EnvironmentFile=%h/.config/rb31-tracker.env
-ExecStart=/usr/bin/python3 %h/rb31-monitor/tracker/rb31_tracker.py poll

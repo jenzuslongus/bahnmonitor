@@ -1,16 +1,19 @@
 # Zugangsdaten und Daten gehören nie ins Repo
 *.env
 !*.env.example
+bahnmonitor-daten/
 rb31-data/
 export/
+*.sqlite
 # Erzeugtes
+auswertung/_bau/
 auswertung/website/_site/
 auswertung/website/.quarto/
 auswertung/website/downloads/
+auswertung/website/bilder/
 auswertung/website/*_files/
 auswertung/website/*.html
 __pycache__/
 .Rhistory
 .RData
 .Rproj.user/
-auswertung/website/bilder/

@@ -1,6 +1,6 @@
 ---
 title: "Was passiert ist"
-pagetitle: "RB31-Monitor – Was aus den Fahrten wurde"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Was aus den Fahrten wurde"
 ---
 
 ```{r}
@@ -57,7 +57,7 @@ Zuordnung nach dem von der DB gemeldeten Grund. Das ist eine grobe Einordnung, k
 ```{r}
 #| fig-width: 5.5
 #| fig-height: 2.6
-grafik_enden(f, "x2d")
+grafik_enden(f, "hin")
 ```
 :::
 
@@ -65,7 +65,7 @@ grafik_enden(f, "x2d")
 ```{r}
 #| fig-width: 5.5
 #| fig-height: 2.6
-grafik_enden(f, "d2x")
+grafik_enden(f, "rueck")
 ```
 :::
 :::

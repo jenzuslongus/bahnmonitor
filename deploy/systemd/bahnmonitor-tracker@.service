@@ -1,0 +1,9 @@
+[Unit]
+Description=Bahnmonitor %i: Echtzeitdaten abfragen
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/bahnmonitor.env
+ExecStart=/usr/bin/python3 %h/bahnmonitor/tracker/bahnmonitor.py --linie %i poll

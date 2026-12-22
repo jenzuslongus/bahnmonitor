@@ -1,4 +1,4 @@
-/* RB31-Monitor – eigene Schriften werden bewusst nicht von Google geladen (DSGVO) */
+/* Niederrhein-Bahnmonitor – eigene Schriften werden bewusst nicht von Google geladen (DSGVO) */
 :root { --tinte:#16181D; --grau:#5A5F6B; --linie:#DAD8D0; --grund:#F5F4EF; --blau:#2E6DB4; --gelb:#F3C14B; }
 body { background: var(--grund); color: var(--tinte);
   font-family: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-size: 17px; }

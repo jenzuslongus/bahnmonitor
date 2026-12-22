@@ -1,9 +1,0 @@
-{
- "erzeugt": "2026-12-18T09:30:00+01:00",
- "abrufe": 22560,
- "abrufe_fehler": 3,
- "erster_abruf": "2026-10-01T00:00:00+01:00",
- "letzter_abruf": "2026-12-18T09:30:00+01:00",
- "rohdateien": 48211,
- "testdaten": true
-}

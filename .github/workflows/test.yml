@@ -38,9 +38,17 @@ jobs:
             any::jsonlite
             any::htmltools
       - uses: quarto-dev/quarto-actions/setup@v2
-      - name: Website mit Testdaten bauen
-        working-directory: auswertung/website
+      - name: Website aller Linien mit Testdaten bauen
         env:
-          RB31_EXPORT: ../testdaten/daten
           LC_ALL: C.UTF-8
-        run: quarto render
+          BM_DATEN: /tmp/bahnmonitor-daten
+          BM_OHNE_EXPORT: "1"
+        run: |
+          for l in rb31 re10; do
+            mkdir -p "$BM_DATEN/$l"
+            cp -r "auswertung/testdaten/$l" "$BM_DATEN/$l/export"
+          done
+          bash auswertung/bauen.sh
+          for f in index.html rb31/index.html rb31/tag.html re10/index.html re10/tag.html; do
+            test -s "auswertung/_bau/$f" || { echo "fehlt: $f"; exit 1; }
+          done

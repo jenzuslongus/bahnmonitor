@@ -1,7 +1,0 @@
-[Unit]
-Description=RB31-Monitor: Website neu bauen
-
-[Service]
-Type=oneshot
-EnvironmentFile=%h/.config/rb31-tracker.env
-ExecStart=%h/rb31-monitor/auswertung/bauen.sh

@@ -1,6 +1,6 @@
 ---
 title: "Muster"
-pagetitle: "RB31-Monitor – Wann es hakt"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Wann es hakt"
 ---
 
 ```{r}

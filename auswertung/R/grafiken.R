@@ -7,7 +7,7 @@ suppressPackageStartupMessages({
 
 TINTE <- "#16181D"
 GRAU <- "#5A5F6B"
-LINIE <- "#DAD8D0"
+RAHMEN <- "#DAD8D0"
 GRUND <- "#FFFFFF"
 MONAT_KURZ <- c("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
 monat_label <- function(x, jahr = TRUE) paste0(MONAT_KURZ[month(x)], if (jahr) paste0(" ", year(x)) else "")
@@ -182,16 +182,16 @@ grafik_bahnhoefe <- function(d) {
 # 7 Bildfahrplan (Tagesansicht) --------------------------------------------
 # Lage der Halte auf der y-Achse: Fahrzeit ab Xanten laut Fahrplan (Median),
 # damit nahe beieinander liegende Halte auch nah beieinander gezeichnet werden.
-# Optional: Datei mit echten Kilometern (Spalten eva, km), Pfad in RB31_STRECKE_KM.
+# Optional: Datei mit echten Kilometern (Spalten eva, km), Pfad in BM_STRECKE_KM.
 strecke_lage <- function(d) {
   st <- d$strecke
-  km_datei <- Sys.getenv("RB31_STRECKE_KM", "")
+  km_datei <- Sys.getenv("BM_STRECKE_KM", "")
   if (nzchar(km_datei) && file.exists(km_datei)) {
     km <- readr::read_csv(km_datei, col_types = "cd", progress = FALSE)
     st <- st |> left_join(km, by = "eva") |> mutate(y = km - min(km, na.rm = TRUE))
     if (!anyNA(st$y)) return(mutate(st, einheit = "km"))
   }
-  f <- d$fahrten |> filter(richtung == "x2d", status == "angekommen")
+  f <- d$fahrten |> filter(richtung == "hin", status == "angekommen")
   h <- d$halte |> filter(trip_key %in% f$trip_key, !is.na(soll), !is.na(pos)) |>
     group_by(trip_key) |>
     mutate(min = as.numeric(difftime(soll, min(soll), units = "mins")), voll = n_distinct(pos)) |>
@@ -514,10 +514,10 @@ social_karte <- function(f, datei, woche_ende = max(f$datum[f$abgeschlossen]), u
   pts$y <- 0.42 - (pts$i %/% 20) * 0.047
   g <- ggplot() +
     annotate("rect", xmin = 0, xmax = 1, ymin = 0, ymax = 1, fill = TINTE) +
-    annotate("label", x = 0.07, y = 0.92, label = "RB31", hjust = 0, family = SCHRIFT,
+    annotate("label", x = 0.07, y = 0.92, label = LINIE$linie, hjust = 0, family = SCHRIFT,
              fontface = "bold", size = 11, fill = "#F3C14B", colour = TINTE, label.size = 0,
              label.padding = unit(8, "pt")) +
-    annotate("text", x = 0.23, y = 0.92, label = "Xanten ↔ Duisburg", hjust = 0, family = SCHRIFT,
+    annotate("text", x = 0.23, y = 0.92, label = paste(LINIE$a, "↔", sub(" Hbf$", "", LINIE$b)), hjust = 0, family = SCHRIFT,
              size = 9, colour = "#C9CBD1") +
     annotate("text", x = 0.93, y = 0.92, hjust = 1, family = SCHRIFT, size = 8.5, colour = "#C9CBD1",
              label = paste0("KW ", kw, " · ", format(woche_start, "%d.%m."), "–", format(woche_ende, "%d.%m."))) +

@@ -1,6 +1,6 @@
 ---
 title: "Tagesansicht"
-pagetitle: "RB31-Monitor – Tagesansicht"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Tagesansicht"
 ---
 
 ```{r}
@@ -14,7 +14,7 @@ tage <- sort(unique(f$datum), decreasing = TRUE)[1:min(7, length(unique(f$datum)
 
 # Die letzten sieben Tage {.gross}
 
-Jede Linie ist ein Zug: oben Xanten, unten Duisburg Hbf. Gestrichelt der Fahrplan, durchgezogen die tatsächliche Fahrt, beide in der Farbe des Ergebnisses. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
+Jede Linie ist ein Zug: oben `r LINIE$a`, unten `r LINIE$b`. Gestrichelt der Fahrplan, durchgezogen die tatsächliche Fahrt, beide in der Farbe des Ergebnisses. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
 
 ```{=html}
 <style>
@@ -22,7 +22,7 @@ Jede Linie ist ein Zug: oben Xanten, unten Duisburg Hbf. Gestrichelt der Fahrpla
 .bfp { display: flex; background: #fff; border: 1px solid var(--linie); border-radius: 12px; overflow: hidden; margin: 12px 0 20px; }
 .bfp-halte { flex: none; border-right: 1px solid #ECEAE3; }
 .bfp-scroll { flex: 1 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; background: transparent; border: 0; border-radius: 0; padding: 0; margin: 0; }
-.bfp img { height: 500px !important; width: auto !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; display: block; }
+.bfp img { height: auto !important; width: auto !important; max-width: none !important; border: 0 !important; border-radius: 0 !important; display: block; }
 .bfp .quarto-figure, .bfp figure, .bfp p, .bfp .cell-output-display { margin: 0 !important; }
 .bfp figcaption { display: none; }
 .bfp-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; margin: 8px 0 16px; }
@@ -72,14 +72,16 @@ for (i in seq_along(tage)) {
   g <- grafik_bildfahrplan(d, t, von = von, bis = bis, legende = FALSE)
   if (!is.null(g)) {
     dir.create("bilder", showWarnings = FALSE)
-    b <- bildfahrplan_bilder(g, file.path("bilder", paste0("tag-", t)), breite = 22, hoehe = 5)
+    # Höhe wächst mit der Zahl der Halte (RB31: 9 Halte, RE10: 14)
+    hoehe <- max(5, 1.2 + 0.42 * nrow(strecke_lage(d)))
+    b <- bildfahrplan_bilder(g, file.path("bilder", paste0("tag-", t)), breite = 22, hoehe = hoehe)
     letzte <- suppressWarnings(max(d$halte$ist[d$halte$trip_key %in% ft$trip_key & d$halte$ist <= export_zeit(d)], na.rm = TRUE))
     anteil <- if (i == 1 && is.finite(letzte))
       as.numeric(difftime(letzte, von, units = "mins")) / as.numeric(difftime(bis, von, units = "mins")) else NA
     cat('\n\n::: {.bfp}\n\n::: {.bfp-halte}\n\n',
-        sprintf('![](%s){fig-alt="Haltestellen der RB31"}\n\n:::\n\n', b$halte),
+        sprintf('![](%s){fig-alt="Haltestellen der %s"}\n\n:::\n\n', b$halte, LINIE$linie),
         sprintf('::: {.bfp-scroll %s}\n\n', if (!is.na(anteil)) sprintf('data-position="%.3f"', min(max(anteil, 0), 1)) else ""),
-        sprintf('![](%s){fig-alt="Bildfahrplan der RB31 am %s"}\n\n:::\n\n:::\n\n', b$grafik, format(t, "%d.%m.%Y")),
+        sprintf('![](%s){fig-alt="Bildfahrplan der %s am %s"}\n\n:::\n\n:::\n\n', b$grafik, LINIE$linie, format(t, "%d.%m.%Y")),
         sep = "")
   }
   tt <- tabelle_tag(d, t) |> select(-kat)

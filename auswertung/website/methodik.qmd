@@ -1,6 +1,6 @@
 ---
 title: "Daten & Methodik"
-pagetitle: "RB31-Monitor – Daten und Methodik"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Daten und Methodik"
 ---
 
 ```{r}
@@ -13,14 +13,14 @@ source("_setup.R")
 
 ## Woher die Daten kommen
 
-Ein Programm fragt alle 5 Minuten die Echtzeitdaten der DB InfraGO ab (Schnittstelle *OpenBoards* im DB API Marketplace). Erfasst werden alle Fahrten der RB31 an allen Halten zwischen Xanten und Duisburg Hbf: geplante Zeit, tatsächliche oder zuletzt prognostizierte Zeit, ausgefallene Halte, Ersatzverkehr und die von der DB gemeldeten Gründe.
+Ein Programm fragt alle 5 Minuten die Echtzeitdaten der DB InfraGO ab (Schnittstelle *OpenBoards* im DB API Marketplace). Erfasst werden alle Fahrten der `r LINIE$linie` an allen Halten zwischen `r LINIE$a` und `r LINIE$b`: geplante Zeit, tatsächliche oder zuletzt prognostizierte Zeit, ausgefallene Halte, Ersatzverkehr und die von der DB gemeldeten Gründe.
 
 Bisher `r zahl(d$meta$abrufe)` Abrufe seit `r format(ymd_hms(d$meta$erster_abruf, quiet = TRUE), "%d.%m.%Y")`, davon `r zahl(d$meta$abrufe_fehler)` fehlgeschlagen. Archivierte Rohdateien: `r zahl(d$meta$rohdateien)`.
 
 ## Wie gezählt wird
 
 - **Pünktlich** ist ein Zug, der sein Ziel mit weniger als 4 Minuten Verspätung erreicht. Das entspricht der Definition, die in NRW für den Nahverkehr gilt. Die DB selbst zählt bundesweit erst ab 6 Minuten als verspätet.
-- **Fahrgastsicht:** Grundlage sind alle geplanten Fahrten. Ein ausgefallener Zug zählt als unpünktlich, ebenso ein Zug, der nur einen Teil der Strecke fährt (zum Beispiel nur bis Moers).
+- **Fahrgastsicht:** Grundlage sind alle geplanten Fahrten. Ein ausgefallener Zug zählt als unpünktlich, ebenso ein Zug, der nur einen Teil der Strecke fährt (zum Beispiel endet er unterwegs, weil er Verspätung hat).
 - **Offizielle Lesart:** Grundlage sind nur die Züge, die ihr Ziel erreicht haben. Ausfälle werden dabei getrennt erfasst.
 - Als Ist-Zeit gilt die von der DB als erfolgt gemeldete Zeit. Fehlt diese Meldung, gilt die letzte Prognose vor der Ankunft.
 - An Zwischenhalten wird die Abfahrt erfasst.
@@ -48,7 +48,7 @@ Die Daten stehen unter der Lizenz CC BY 4.0 (Quelle der Rohdaten: DB InfraGO AG,
 
 ## Wochenbilanz zum Teilen
 
-![](downloads/wochenbilanz.png){width=480 fig-alt="Wochenbilanz der RB31 als Grafik zum Teilen"}
+![](downloads/wochenbilanz.png){width=480 fig-alt="Wochenbilanz als Grafik zum Teilen"}
 
 ## Grenzen
 

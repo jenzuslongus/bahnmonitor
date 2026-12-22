@@ -1,21 +1,30 @@
-# RB31-Monitor
+# Niederrhein-Bahnmonitor
 
-Unabhängige Erfassung von Verspätungen und Ausfällen der Regionalbahn RB31
-Xanten ↔ Duisburg Hbf, mit nachprüfbarem Archiv und öffentlicher Auswertung.
+Unabhängige Erfassung von Verspätungen und Ausfällen von Regionalzuglinien am Niederrhein,
+mit nachprüfbarem Archiv und öffentlicher Auswertung. Derzeit:
+
+| Linie | Strecke | Konfiguration |
+|---|---|---|
+| RB31 „Der Niederrheiner“ | Xanten ↔ Duisburg Hbf | `tracker/linien/rb31.json` |
+| RE10 „Niers-Express“ | Kleve ↔ Düsseldorf Hbf | `tracker/linien/re10.json` |
 
 - **`tracker/`** fragt alle 5 Minuten die Echtzeitdaten der DB InfraGO (API *OpenBoards*) an allen
-  Halten der Strecke ab, speichert jede Fahrt in SQLite und archiviert jede API-Antwort mit SHA-256-Prüfsumme.
-- **`auswertung/`** baut daraus in R eine statische Website (Quarto) und bietet einen internen
-  Nachweis-Explorer (Shiny).
-- **`deploy/`** enthält die systemd-Units und das automatische Update für den Server.
+  Halten einer Linie ab, speichert jede Fahrt in SQLite und archiviert jede API-Antwort mit SHA-256-Prüfsumme.
+  Jede Linie hat eigene Daten: `~/bahnmonitor-daten/<linie>/`.
+- **`auswertung/`** baut daraus in R eine statische Website (Quarto): je Linie ein Bereich mit
+  identischen Seiten (`/rb31/`, `/re10/`), darüber eine Startseite mit allen Linien. Dazu ein interner
+  Nachweis-Explorer (Shiny) mit Linienwahl.
+- **`deploy/`** enthält die systemd-Units, das automatische Update und das Umzugsskript.
 
 ## Ablauf
 
 ```
-GitHub (main) ──► Server holt alle 10 Min. neue Versionen (rb31-update.timer)
+GitHub (main) ──► Server holt alle 10 Min. neue Versionen (bahnmonitor-update.timer)
                    ├─ Test mit simulierten Daten, erst dann Umschalten
-                   ├─ Tracker alle 5 Min. (rb31-tracker.timer)  ──► ~/rb31-data
-                   └─ Website alle 10 Min (rb31-website.timer) ──► /var/www/rb31 ──► Caddy (HTTPS)
+                   ├─ Tracker je Linie alle 5 Min. (bahnmonitor-tracker@rb31.timer, @re10)
+                   │     ──► ~/bahnmonitor-daten/<linie>/
+                   └─ Website alle 10 Min (bahnmonitor-website.timer)
+                         ──► /var/www/bahnmonitor/{index.html, rb31/, re10/} ──► Caddy (HTTPS)
 ```
 
 Der Server holt sich neue Versionen selbst. Er braucht dafür keine Zugangsdaten zu GitHub
@@ -29,41 +38,43 @@ sudo apt install git python3 rsync caddy r-base-core r-cran-dplyr r-cran-readr r
   r-cran-rmarkdown r-cran-jsonlite r-cran-htmltools fonts-inter
 # Quarto: .deb von https://github.com/quarto-dev/quarto-cli/releases
 
-git clone https://github.com/[GITHUB-NAME]/rb31-monitor.git ~/rb31-monitor
-cp ~/rb31-monitor/tracker/rb31-tracker.env.example ~/.config/rb31-tracker.env
-chmod 600 ~/.config/rb31-tracker.env   # Client-ID, API-Key, RB31_ZIEL_WEB=/var/www/rb31 eintragen
+git clone https://github.com/jenzuslongus/bahnmonitor.git ~/bahnmonitor
+cp ~/bahnmonitor/tracker/bahnmonitor.env.example ~/.config/bahnmonitor.env
+chmod 600 ~/.config/bahnmonitor.env   # Client-ID und API-Key eintragen
+sudo install -d -o $USER /var/www/bahnmonitor
 
 mkdir -p ~/.config/systemd/user
-cp ~/rb31-monitor/deploy/systemd/* ~/.config/systemd/user/
+cp ~/bahnmonitor/deploy/systemd/* ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now rb31-tracker.timer rb31-website.timer rb31-update.timer
+systemctl --user enable --now bahnmonitor-tracker@rb31.timer bahnmonitor-tracker@re10.timer \
+  bahnmonitor-website.timer bahnmonitor-update.timer
 sudo loginctl enable-linger $USER
 ```
 
 Caddy: siehe `deploy/Caddyfile.beispiel`.
 
-### Umzug von der bisherigen Installation (~/rb31-tracker, ~/rb31-auswertung)
+### Umzug vom „RB31-Monitor“ (~/rb31-monitor, ~/rb31-data)
 
-```bash
-systemctl --user disable --now rb31-tracker.timer rb31-website.timer
-git clone https://github.com/[GITHUB-NAME]/rb31-monitor.git ~/rb31-monitor
-# RB31_TRACKER aus ~/.config/rb31-tracker.env entfernen (Pfad ergibt sich jetzt aus dem Repo)
-cp ~/rb31-monitor/deploy/systemd/* ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now rb31-tracker.timer rb31-website.timer rb31-update.timer
-# Läuft alles (journalctl --user -u rb31-tracker -u rb31-website), alte Ordner löschen:
-# rm -r ~/rb31-tracker ~/rb31-auswertung
-```
+Siehe Kopf von `deploy/umzug-bahnmonitor.sh`. Das Skript verschiebt Repo und Daten, prüft das Archiv
+anhand der Prüfsummen, legt `~/.config/bahnmonitor.env` an und tauscht die Timer.
 
-Die Daten in `~/rb31-data` bleiben, wo sie sind.
+## Weitere Linie aufnehmen
+
+1. `tracker/linien/<id>.json` nach dem Muster der vorhandenen anlegen (Liniennummer, beide Endbahnhöfe
+   mit EVA-Nummer). Zwischenhalte und Reihenfolge lernt der Tracker selbst.
+2. Im Linienmenü in `auswertung/website/_quarto.yml` einen Eintrag ergänzen.
+3. Nach dem Update auf dem Server einmalig: `systemctl --user enable --now bahnmonitor-tracker@<id>.timer`
+
+Die Website der neuen Linie erscheint, sobald die ersten Fahrten abgeschlossen sind (3 Stunden nach Ankunft).
 
 ## Nützliche Befehle
 
 ```bash
-journalctl --user -u rb31-update -n 20          # letzte Updates
-journalctl --user -u rb31-tracker -n 20         # letzte Abfragen
-systemctl --user start rb31-update              # sofort nach neuer Version schauen
-systemctl --user list-timers                     # wann was als Nächstes läuft
+journalctl --user -u bahnmonitor-update -n 20           # letzte Updates
+journalctl --user -u bahnmonitor-tracker@re10 -n 20     # letzte Abfragen der RE10
+journalctl --user -u bahnmonitor-website -n 30          # letzter Website-Bau
+systemctl --user start bahnmonitor-update               # sofort nach neuer Version schauen
+systemctl --user list-timers 'bahnmonitor-*'            # wann was als Nächstes läuft
 ```
 
 ## Lizenz

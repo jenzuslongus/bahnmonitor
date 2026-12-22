@@ -1,8 +1,8 @@
-# RB31 – Nachweis-Explorer (intern)
+# Niederrhein-Bahnmonitor – Nachweis-Explorer (intern)
 # Start: shiny::runApp("shiny")  oder auf RStudio Server / Shiny Server
 # Umgebungsvariablen:
-#   RB31_DATA    Datenverzeichnis des Trackers (rb31.sqlite, raw/)   Standard ~/rb31-data
-#   RB31_EXPORT  Export von `rb31_tracker.py daten`                  Standard $RB31_DATA/export
+#   BM_DATEN   Basis der Datenverzeichnisse (je Linie <id>.sqlite, raw/, export/)
+#              Standard ~/bahnmonitor-daten; ohne Daten werden die Testdaten gezeigt
 
 library(shiny)
 library(bslib)
@@ -15,33 +15,41 @@ if (!file.exists(file.path(wurzel, "R", "laden.R"))) wurzel <- normalizePath("."
 source(file.path(wurzel, "R", "laden.R"), encoding = "UTF-8")
 source(file.path(wurzel, "R", "grafiken.R"), encoding = "UTF-8")
 
-DATA <- path.expand(Sys.getenv("RB31_DATA", "~/rb31-data"))
-EXPORT <- path.expand(Sys.getenv("RB31_EXPORT", file.path(DATA, "export")))
-if (!file.exists(file.path(EXPORT, "fahrten.csv"))) EXPORT <- file.path(wurzel, "testdaten", "daten")
-DB <- file.path(DATA, "rb31.sqlite")
+BASIS <- path.expand(Sys.getenv("BM_DATEN", "~/bahnmonitor-daten"))
+LINIEN_IDS <- sub("\\.json$", "", list.files(file.path(wurzel, "..", "tracker", "linien"), "\\.json$"))
+if (!length(LINIEN_IDS)) LINIEN_IDS <- "rb31"
+LINIEN_WAHL <- setNames(LINIEN_IDS, toupper(LINIEN_IDS))
+
+pfade <- function(id) {
+  data <- file.path(BASIS, id)
+  export <- file.path(data, "export")
+  if (!file.exists(file.path(export, "fahrten.csv"))) export <- file.path(wurzel, "testdaten", id)
+  list(data = data, export = export, db = file.path(data, paste0(id, ".sqlite")))
+}
 
 STATUS_TEXT <- c(angekommen = "angekommen", ausgefallen = "ausgefallen", ersatzverkehr = "Bus statt Zug",
                  teilausfall_ziel = "endete vorzeitig", teilausfall_start = "begann später",
                  ausstehend = "unterwegs", geplant = "noch nicht abgefahren", unvollstaendig = "unvollständig")
 
-lade <- function() rb31_laden(EXPORT)
+lade <- function(p) bm_laden(p$export)
 
-manifest <- function() {
-  m <- file.path(DATA, "raw", "MANIFEST.sha256")
+manifest <- function(p) {
+  m <- file.path(p$data, "raw", "MANIFEST.sha256")
   if (!file.exists(m)) return(data.frame(sha = character(), datei = character(), zeit = character()))
   x <- read.table(m, col.names = c("sha", "datei", "zeit"), colClasses = "character")
   x
 }
 
 ui <- page_sidebar(
-  title = "RB31 · Nachweis-Explorer", fillable = FALSE,
+  title = "Niederrhein-Bahnmonitor · Nachweis-Explorer", fillable = FALSE,
   theme = bs_theme(version = 5, bg = "#F5F4EF", fg = "#16181D", primary = "#16181D",
                    base_font = font_collection("Inter", "system-ui", "sans-serif")),
   sidebar = sidebar(
     width = 290,
+    selectInput("linie", "Linie", LINIEN_WAHL),
     dateRangeInput("zeitraum", "Zeitraum", language = "de", format = "dd.mm.yyyy", separator = "bis",
                    start = Sys.Date() - 30, end = Sys.Date()),
-    selectInput("richtung", "Richtung", c("beide" = "", RICHTUNG |> (\(x) setNames(names(x), x))())),
+    selectInput("richtung", "Richtung", c("beide" = "", "hin" = "hin", "zurück" = "rueck")),
     selectInput("status", "Status",
                 c("alle" = "alle", "nur Probleme" = "probleme", "ausgefallen oder Bus" = "ausfall",
                   "Teilausfall" = "teil", "ab 4 Min verspätet" = "spaet", "ab 30 Min verspätet" = "stark")),
@@ -70,14 +78,19 @@ ui <- page_sidebar(
 )
 
 server <- function(input, output, session) {
-  daten <- reactiveVal(lade())
-  observeEvent(input$neu, daten(lade()))
-  observe({
-    d <- daten()
-    updateDateRangeInput(session, "zeitraum", start = max(d$fahrten$datum) - 30, end = max(d$fahrten$datum))
-  }) |> bindEvent(daten(), once = TRUE)
+  p <- reactive(pfade(input$linie))
+  start <- lade(pfade(LINIEN_IDS[1])); start$linie_id <- LINIEN_IDS[1]
+  daten <- reactiveVal(start)
+  observeEvent(list(input$linie, input$neu), {
+    neu <- !identical(isolate(daten())$linie_id, input$linie) || is.null(input$neu) || input$neu == 0
+    d <- lade(p()); d$linie_id <- input$linie
+    daten(d)
+    updateSelectInput(session, "richtung", choices = c("beide" = "", setNames(names(RICHTUNG), RICHTUNG)),
+                      selected = isolate(input$richtung))
+    if (neu) updateDateRangeInput(session, "zeitraum", start = max(d$fahrten$datum) - 30, end = max(d$fahrten$datum))
+  })
 
-  output$quelle <- renderText(paste0("Export: ", EXPORT, if (daten()$testdaten) " (TESTDATEN)" else "",
+  output$quelle <- renderText(paste0("Export: ", p()$export, if (daten()$testdaten) " (TESTDATEN)" else "",
                                      " · Stand ", daten()$meta$erzeugt))
 
   gefiltert <- reactive({
@@ -108,7 +121,7 @@ server <- function(input, output, session) {
   tabelle <- reactive({
     gefiltert() |> transmute(
       Datum = format(datum, "%d.%m."), Zug = zugnr,
-      Richtung = ifelse(richtung == "x2d", "→ Duisburg", "→ Xanten"),
+      Richtung = ifelse(richtung == "hin", paste("→", LINIE$b), paste("→", LINIE$a)),
       `Soll ab` = hhmm(soll_ab),
       `Ist an` = ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M")),
       `Versp.` = versp_an,
@@ -132,13 +145,13 @@ server <- function(input, output, session) {
 
   output$titel <- renderText({
     g <- gewaehlt()
-    if (is.null(g)) "Nachweis" else paste0("RB31 (", g$zugnr, ") · ", format(g$datum, "%d.%m.%Y"), " · ", g$richtung_text)
+    if (is.null(g)) "Nachweis" else paste0(LINIE$linie, " (", g$zugnr, ") · ", format(g$datum, "%d.%m.%Y"), " · ", g$richtung_text)
   })
 
   verlauf <- reactive({
     g <- gewaehlt()
-    if (is.null(g) || !file.exists(DB)) return(NULL)
-    con <- dbConnect(RSQLite::SQLite(), DB, flags = RSQLite::SQLITE_RO)
+    if (is.null(g) || !file.exists(p()$db)) return(NULL)
+    con <- dbConnect(RSQLite::SQLite(), p()$db, flags = RSQLite::SQLITE_RO)
     on.exit(dbDisconnect(con))
     dbGetQuery(con, "SELECT h.ts, h.station, h.kind, h.actual, h.time_type, h.cancelled,
                             h.destination_cancelled, h.raw_file, e.planned
@@ -159,7 +172,7 @@ server <- function(input, output, session) {
                 Quelle = zeitart)
     gr <- d$gruende |> filter(trip_key == g$trip_key) |> pull(text) |> unique()
     v <- verlauf()
-    man <- manifest()
+    man <- manifest(p())
     tagList(
       tags$h6("Halte"),
       renderTable(halte, striped = TRUE, spacing = "xs", na = "–"),
@@ -184,8 +197,8 @@ server <- function(input, output, session) {
   output$roh <- downloadHandler(
     filename = function() basename(input$rohdatei),
     content = function(file) {
-      pfad <- normalizePath(file.path(DATA, input$rohdatei), mustWork = TRUE)
-      stopifnot(startsWith(pfad, normalizePath(file.path(DATA, "raw"))))
+      pfad <- normalizePath(file.path(p()$data, input$rohdatei), mustWork = TRUE)
+      stopifnot(startsWith(pfad, normalizePath(file.path(p()$data, "raw"))))
       file.copy(pfad, file)
     })
 
@@ -197,7 +210,7 @@ server <- function(input, output, session) {
   }, res = 96)
 
   output$csv <- downloadHandler(
-    filename = function() paste0("rb31_", format(input$zeitraum[1]), "_", format(input$zeitraum[2]), ".csv"),
+    filename = function() paste0(input$linie, "_", format(input$zeitraum[1]), "_", format(input$zeitraum[2]), ".csv"),
     content = function(file) {
       x <- gefiltert() |> select(trip_key, datum, richtung, zugnr, soll_ab, ist_ab, versp_ab, soll_an, ist_an,
                                  versp_an, quelle_an, status, endete_in, versp_ende, startete_in, versp_start)

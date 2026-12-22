@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Erzeugt synthetische Testdaten im Format von `rb31_tracker.py daten`.
+"""Erzeugt synthetische Testdaten im Format von `bahnmonitor.py daten`.
 Nur zum Entwickeln der Auswertung – keine echten Messwerte!
 
-python3 erzeuge_testdaten.py OUTDIR [--von 2026-10-01] [--bis 2026-12-18]
+python3 erzeuge_testdaten.py OUTDIR [--linie rb31|re10] [--von 2026-10-01] [--bis 2026-12-18]
 """
 import csv
 import datetime as dt
@@ -14,11 +14,28 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Berlin")
-ROUTE = [  # Name, Minuten ab Xanten (Richtung Duisburg)
-    ("Xanten", 0), ("Alpen", 9), ("Millingen (b Rheinberg)", 13), ("Rheinberg (Rheinl)", 18),
-    ("Moers", 26), ("Trompet", 31), ("Rumeln", 35), ("Duisburg-Rheinhausen", 38), ("Duisburg Hbf", 45)]
+LINIEN = {
+    "rb31": dict(
+        meta={"id": "rb31", "linie": "RB31", "beiname": "Der Niederrheiner", "betreiber": "RheinRuhrBahn",
+              "a": "Xanten", "b": "Duisburg Hbf"},
+        route=[  # Name, Minuten ab A
+            ("Xanten", 0), ("Alpen", 9), ("Millingen (b Rheinberg)", 13), ("Rheinberg (Rheinl)", 18),
+            ("Moers", 26), ("Trompet", 31), ("Rumeln", 35), ("Duisburg-Rheinhausen", 38), ("Duisburg Hbf", 45)],
+        kurz=4, nummer=26000, hin=1, rueck=10),
+    "re10": dict(
+        meta={"id": "re10", "linie": "RE10", "beiname": "Niers-Express", "betreiber": "RheinRuhrBahn",
+              "a": "Kleve", "b": "Düsseldorf Hbf"},
+        route=[
+            ("Kleve", 0), ("Bedburg-Hau", 4), ("Goch", 11), ("Weeze", 17), ("Kevelaer", 23), ("Geldern", 31),
+            ("Nieukerk", 36), ("Aldekerk", 40), ("Kempen (Niederrhein)", 47), ("Krefeld Hbf", 58),
+            ("Krefeld-Oppum", 63), ("Meerbusch-Osterath", 70), ("Düsseldorf-Bilk", 80), ("Düsseldorf Hbf", 88)],
+        kurz=9, nummer=75000, hin=5, rueck=37),
+}
+L = LINIEN["rb31"]
+ROUTE = L["route"]
+DAUER = ROUTE[-1][1]
 EVA = [f"80{i:05d}" for i in range(len(ROUTE))]
-MOERS = 4
+MOERS = L["kurz"]        # Halt, an dem Züge vorzeitig enden/später beginnen
 REASONS = [("54", "Verfügbarkeit der Gleise derzeit eingeschränkt", 31),
            ("44", "Warten auf einen entgegenkommenden Zug", 22),
            ("38", "Reparatur an der Strecke", 14),
@@ -30,21 +47,25 @@ REASONS = [("54", "Verfügbarkeit der Gleise derzeit eingeschränkt", 31),
 
 
 def main():
+    global L, ROUTE, DAUER, EVA, MOERS
+    L = LINIEN[arg("--linie", "rb31")]
+    ROUTE, DAUER, MOERS = L["route"], L["route"][-1][1], L["kurz"]
+    EVA = [f"8{L['nummer'] // 1000:02d}{i:04d}" for i in range(len(ROUTE))]
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     von = dt.date.fromisoformat(arg("--von", "2026-10-01"))
     bis = dt.date.fromisoformat(arg("--bis", "2026-12-18"))
     jetzt = dt.datetime.combine(bis, dt.time(9, 30), TZ)
-    rnd = random.Random(31)
+    rnd = random.Random(L["nummer"])
     fahrten, halte, gruende = [], [], []
     d = von
     while d <= bis:
         wd = d.weekday()
-        deps = [(4, 58), (5, 58)] + [(h, 1) for h in range(7, 24)]
+        deps = [(4, 58), (5, 58)] + [(h, L["hin"]) for h in range(7, 24)]
         if wd < 5:
             deps += [(6, 23), (7, 23)]
-        back = [(h, 10) for h in range(5, 24)] + ([(6, 40), (7, 40)] if wd < 5 else [])
-        for richtung, plan in (("x2d", deps), ("d2x", back)):
+        back = [(h, L["rueck"]) for h in range(5, 24)] + ([(6, 40), (7, 40)] if wd < 5 else [])
+        for richtung, plan in (("hin", deps), ("rueck", back)):
             for hh, mm in sorted(plan):
                 start = dt.datetime.combine(d, dt.time(hh, mm), TZ)
                 if start > jetzt + dt.timedelta(hours=1):
@@ -60,7 +81,10 @@ def main():
     (out / "meta.json").write_text(json.dumps({
         "erzeugt": jetzt.isoformat(), "abrufe": 22560, "abrufe_fehler": 3,
         "erster_abruf": f"{von}T00:00:00+01:00", "letzter_abruf": jetzt.isoformat(),
-        "rohdateien": 48211, "testdaten": True}, indent=1), encoding="utf-8")
+        "rohdateien": 48211, "testdaten": True,
+        "linie": L["meta"] | {"richtungen": {"hin": f"{L['meta']['a']} → {L['meta']['b']}",
+                                             "rueck": f"{L['meta']['b']} → {L['meta']['a']}"}}},
+        indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"{len(fahrten)} Fahrten -> {out}")
 
 
@@ -80,10 +104,10 @@ def iso(t):
 
 
 def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
-    no = f"{26000 + start.hour * 2 + (1 if richtung == 'x2d' else 0)}"
+    no = f"{L['nummer'] + start.hour * 2 + (1 if richtung == 'hin' else 0)}"
     key = f"{no}@{start.isoformat()}"
-    order = list(range(len(ROUTE))) if richtung == "x2d" else list(reversed(range(len(ROUTE))))
-    off = {i: (ROUTE[i][1] if richtung == "x2d" else 45 - ROUTE[i][1]) for i in order}
+    order = list(range(len(ROUTE))) if richtung == "hin" else list(reversed(range(len(ROUTE))))
+    off = {i: (ROUTE[i][1] if richtung == "hin" else DAUER - ROUTE[i][1]) for i in order}
     rush = start.weekday() < 5 and (6 <= start.hour <= 8 or 16 <= start.hour <= 18)
     stress = 1.0 + (0.6 if rush else 0) + (0.4 if start.month == 12 else 0) + (0.3 if start.weekday() < 5 else 0)
     r = rnd.random()
@@ -102,10 +126,10 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
     base = max(0.0, rnd.lognormvariate(0.6, 1.0) * stress - 1.5)
     grow = rnd.uniform(0.0, 0.25) * stress
     delays = [max(0, round(base + grow * k + rnd.uniform(-1, 1))) for k in range(len(order))]
-    final = jetzt > start + dt.timedelta(minutes=45) + dt.timedelta(hours=3)
+    final = jetzt > start + dt.timedelta(minutes=DAUER) + dt.timedelta(hours=3)
     if start > jetzt and status == "angekommen":
         status = "geplant"
-    elif start + dt.timedelta(minutes=45) > jetzt and status == "angekommen":
+    elif start + dt.timedelta(minutes=DAUER) > jetzt and status == "angekommen":
         status = "ausstehend"
     rec = {"trip_key": key, "datum": d.isoformat(), "richtung": richtung, "zugnr": no}
     for k, i in enumerate(order):
@@ -118,7 +142,7 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
         else:
             zeitart = "REAL" if rnd.random() < 0.85 else "PREVIEW"
         art = "an" if k == len(order) - 1 or (cut_end is not None and k == cut_end) else "ab"
-        tafel = {0: "XAN", len(ROUTE) - 1: "DU"}.get(i, f"VIA")
+        tafel = {0: "A", len(ROUTE) - 1: "B"}.get(i, "VIA")
         halte.append({"trip_key": key, "eva": EVA[i], "pos": i, "art": art, "quelle_tafel": tafel,
                       "soll": iso(soll), "ist": iso(ist), "zeitart": zeitart, "ausfall": int(cancelled)})
         if k == 0:
@@ -148,7 +172,7 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
             gruende.append({"trip_key": key, "art": "grund", "code": code, "text": text})
         if rnd.random() < 0.3:
             gruende.append({"trip_key": key, "art": "hinweis", "code": "",
-                            "text": "Hinweis: Bei einigen Fahrten der Linie RB 31 kommt es zu einem verminderten Platzangebot."})
+                            "text": f"Hinweis: Bei einigen Fahrten der Linie {L['meta']['linie']} kommt es zu einem verminderten Platzangebot."})
 
 
 if __name__ == "__main__":

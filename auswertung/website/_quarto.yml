@@ -8,7 +8,7 @@ project:
 lang: de
 
 website:
-  title: "RB31-Monitor"
+  title: "Niederrhein-Bahnmonitor"
   site-url: "https://example.org"   # eigene Adresse eintragen
   navbar:
     background: "#16181D"
@@ -24,9 +24,19 @@ website:
         text: Was passiert ist
       - href: methodik.qmd
         text: Daten & Methodik
+    # Linienwahl: jede Linie ist ein eigener Bereich (…/rb31/, …/re10/), die Startseite liegt darüber
+    right:
+      - text: "Linie: {{< env BM_LINIE_NAME >}}"
+        menu:
+          - text: "Alle Linien"
+            href: ../index.html
+          - text: "RB31 Xanten ↔ Duisburg Hbf"
+            href: ../rb31/index.html
+          - text: "RE10 Kleve ↔ Düsseldorf Hbf"
+            href: ../re10/index.html
   page-footer:
-    left: "RB31-Monitor · unabhängiges Fahrgastprojekt · kein Angebot der DB, des VRR oder der RheinRuhrBahn"
-    center: "Version [{{< env RB31_COMMIT >}}]({{< env RB31_REPO >}}/commit/{{< env RB31_COMMIT >}}) vom {{< env RB31_STAND >}} · gebaut {{< env RB31_GEBAUT >}}"
+    left: "Niederrhein-Bahnmonitor · unabhängiges Fahrgastprojekt · kein Angebot der DB, des VRR oder der Verkehrsunternehmen"
+    center: "Version [{{< env BM_COMMIT >}}]({{< env BM_REPO >}}/commit/{{< env BM_COMMIT >}}) vom {{< env BM_STAND >}} · gebaut {{< env BM_GEBAUT >}}"
     right:
       - href: impressum.qmd
         text: Impressum

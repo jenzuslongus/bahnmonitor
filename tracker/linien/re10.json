@@ -1,0 +1,8 @@
+{
+  "id": "re10",
+  "linie": "RE10",
+  "beiname": "Niers-Express",
+  "betreiber": "RheinRuhrBahn",
+  "a": {"key": "KLE", "name": "Kleve", "station": "eva:8000205", "fenster_min": 300},
+  "b": {"key": "DUS", "name": "Düsseldorf Hbf", "station": "eva:8000085", "fenster_min": 30}
+}

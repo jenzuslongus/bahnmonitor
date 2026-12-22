@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """
-RB31-Tracker: protokolliert Verspätungen und Ausfälle der RB31
-Xanten <-> Duisburg Hbf über die DB-API „OpenBoards“ (RIS, DB InfraGO).
+Niederrhein-Bahnmonitor, Tracker: protokolliert Verspätungen und Ausfälle einer
+Regionalzuglinie zwischen zwei Endbahnhöfen (z. B. RB31 Xanten <-> Duisburg Hbf,
+RE10 Kleve <-> Düsseldorf Hbf) über die DB-API „OpenBoards“ (RIS, DB InfraGO).
+
+Aufruf: bahnmonitor.py --linie rb31 <befehl>   (oder Umgebungsvariable BM_LINIE)
+Die Linien stehen in tracker/linien/<id>.json.
 
 Befehle:
-  test                       Verbindung prüfen: zeigt die nächsten RB31-Fahrten ab Xanten
+  test                       Verbindung prüfen: zeigt die nächsten Fahrten ab Endbahnhof A
   poll                       Einmal abfragen (per systemd-Timer/cron alle 5 Min.)
   export [--von] [--bis] [--out]   Fahrten als CSV (Semikolon, Excel-tauglich)
   daten --out DIR            Maschinenlesbarer Export für die Auswertung in R
@@ -12,12 +16,12 @@ Befehle:
   bericht [--von] [--bis]    Zusammenfassung (Pünktlichkeit, Ausfälle)
   pruefen                    Prüfsummen des Rohdatenarchivs verifizieren
 
-Konfiguration über Umgebungsvariablen (z. B. in /etc/rb31-tracker.env):
+Konfiguration über Umgebungsvariablen (z. B. in ~/.config/bahnmonitor.env):
   DB_CLIENT_ID, DB_API_KEY   Zugangsdaten der Anwendung im DB API Marketplace
-  RB31_DATA                  Datenverzeichnis (Standard: ~/rb31-data)
-  RB31_XANTEN                Station als "stada:<nr>" oder "eva:<nr>" (Standard stada:6966 = EVA 8006630)
-  RB31_DUISBURG              (Standard eva:8000086)
-  RB31_RAW_FULL=1            zusätzlich komplette API-Antworten archivieren (viel Platz)
+  BM_DATEN                   Basis der Datenverzeichnisse (Standard: ~/bahnmonitor-daten);
+                             jede Linie bekommt ein eigenes Unterverzeichnis (…/rb31, …/re10)
+  BM_ZWISCHENHALTE=0         Tafeln der Zwischenhalte nicht abfragen
+  BM_RAW_FULL=1              zusätzlich komplette API-Antworten archivieren (viel Platz)
 Nur Python-Standardbibliothek, Python >= 3.9.
 """
 import argparse
@@ -38,21 +42,49 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Berlin")
 BASE = "https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1"
-DATA = Path(os.environ.get("RB31_DATA", Path.home() / "rb31-data"))
-STATIONS = {
-    "XAN": os.environ.get("RB31_XANTEN", "stada:6966"),
-    "DU": os.environ.get("RB31_DUISBURG", "eva:8000086"),
-}
-LINE_NAMES = {"RB31"}                 # normalisiert (ohne Leerzeichen, Großbuchstaben)
+LINIEN_DIR = Path(__file__).resolve().parent / "linien"
+DATEN_BASIS = Path(os.environ.get("BM_DATEN", Path.home() / "bahnmonitor-daten"))
 LOOKBACK = dt.timedelta(hours=4)      # Fenster rückwärts: fängt Endstände und Lücken ab
 LOOKAHEAD = dt.timedelta(hours=1)
-CHUNK = {"XAN": dt.timedelta(hours=5), "DU": dt.timedelta(minutes=30),   # Duisburg ist groß
-         "END": dt.timedelta(hours=1),    # tatsächlicher Endbahnhof bei vorzeitigem Ende
-         "START": dt.timedelta(hours=1),  # tatsächlicher Startbahnhof bei spätem Beginn
-         "VIA": dt.timedelta(hours=2)}    # Zwischenhalte
-VIA_ENABLED = os.environ.get("RB31_ZWISCHENHALTE", "1") != "0"
+VIA_ENABLED = os.environ.get("BM_ZWISCHENHALTE", "1") != "0"
 FINAL_AFTER = dt.timedelta(hours=3)   # Fahrt gilt 3 h nach Soll-Ankunft als abgeschlossen
-RAW_FULL = os.environ.get("RB31_RAW_FULL") == "1"
+RAW_FULL = os.environ.get("BM_RAW_FULL") == "1"
+
+# Werte der gewählten Linie (setze_linie)
+LINIE = {}
+A = B = None                          # Tafel-Schlüssel der Endbahnhöfe, z. B. "XAN" / "DU"
+STATIONS = {}
+LINE_NAMES = set()                    # normalisiert (ohne Leerzeichen, Großbuchstaben)
+CHUNK = {}
+DATA = None
+
+
+def lade_linie(lid):
+    p = LINIEN_DIR / f"{lid}.json"
+    if not p.exists():
+        bekannt = ", ".join(sorted(x.stem for x in LINIEN_DIR.glob("*.json")))
+        sys.exit(f"Unbekannte Linie {lid!r}. Bekannt: {bekannt}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def setze_linie(cfg, daten=None):
+    """Stellt alle linienabhängigen Werte ein. cfg: Inhalt von linien/<id>.json."""
+    global LINIE, A, B, STATIONS, LINE_NAMES, CHUNK, DATA
+    LINIE = cfg
+    A, B = cfg["a"]["key"], cfg["b"]["key"]
+    STATIONS = {A: cfg["a"]["station"], B: cfg["b"]["station"]}
+    LINE_NAMES = {norm(cfg["linie"])}
+    CHUNK = {A: dt.timedelta(minutes=cfg["a"].get("fenster_min", 300)),
+             B: dt.timedelta(minutes=cfg["b"].get("fenster_min", 30)),   # große Bahnhöfe: kleine Fenster
+             "END": dt.timedelta(hours=1),    # tatsächlicher Endbahnhof bei vorzeitigem Ende
+             "START": dt.timedelta(hours=1),  # tatsächlicher Startbahnhof bei spätem Beginn
+             "VIA": dt.timedelta(hours=5)}    # Zwischenhalte (werden bei Kürzung geteilt)
+    DATA = Path(daten) if daten else DATEN_BASIS / cfg["id"]
+
+
+def richtung_text(hin):
+    a, b = LINIE["a"]["name"], LINIE["b"]["name"]
+    return f"{a} → {b}" if hin else f"{b} → {a}"
 
 
 # ---------------------------------------------------------------- Hilfen
@@ -79,7 +111,7 @@ def norm(s):
     return re.sub(r"\s+", "", s or "").upper()
 
 
-def is_rb31(entry):
+def is_linie(entry):
     t = entry.get("transport", {})
     line = norm((t.get("line") or {}).get("name"))
     cat = norm(t.get("category"))
@@ -122,7 +154,7 @@ CREATE TABLE IF NOT EXISTS route (eva TEXT PRIMARY KEY, name TEXT, pos INTEGER, 
 
 def db():
     DATA.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(DATA / "rb31.sqlite")
+    con = sqlite3.connect(DATA / f"{LINIE['id']}.sqlite")
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
     cols = {r[1] for r in con.execute("PRAGMA table_info(events)")}
@@ -216,7 +248,7 @@ def fetch_board(endpoint, spec, start, end, out):
         return
     out.append({"request": body, "http_date": http_date, "data": data, "raw": raw,
                 "truncated": truncated})
-    time.sleep(0.2)
+    time.sleep(0.25)   # zwei Linien parallel bleiben unter 10 Anfragen/s
 
 
 def message_texts(data):
@@ -247,7 +279,7 @@ def ingest(con, station, kind, responses, only_keys=None, archive_name=None):
             con.execute("INSERT OR REPLACE INTO stops VALUES (?,?)", (sp["evaNumber"], name))
             stops_used[sp["evaNumber"]] = name
         for e in data.get("departures" if kind == "dp" else "arrivals", []):
-            if not is_rb31(e) or (only_keys is not None and trip_key(e) not in only_keys):
+            if not is_linie(e) or (only_keys is not None and trip_key(e) not in only_keys):
                 continue
             e = dict(e)
             e["_reasons"] = [texts[i] for i in e.get("messages", []) if i in texts]
@@ -256,7 +288,7 @@ def ingest(con, station, kind, responses, only_keys=None, archive_name=None):
                     msgs_used[i] = texts[i]
             entries[trip_key(e)] = e
 
-    # Nachweis: nur die RB31-Einträge, unverändert aus der API, mit Abrufzeit
+    # Nachweis: nur die Einträge der Linie, unverändert aus der API, mit Abrufzeit
     snapshot = {
         "abgerufen": t,
         "http_date": [r["http_date"] for r in responses],
@@ -266,7 +298,7 @@ def ingest(con, station, kind, responses, only_keys=None, archive_name=None):
         "nachrichten": msgs_used,
         "haltestellen": stops_used,
     }
-    if station == "XAN" and kind == "dp":
+    if station == A and kind == "dp":
         learn_route(con, entries.values(), stops_used, t)
     raw_file = archive_raw(con, archive_name or f"{kind}_{station}", snapshot,
                            dedupe_part=[snapshot["eintraege"]])
@@ -315,14 +347,14 @@ def ingest(con, station, kind, responses, only_keys=None, archive_name=None):
 
 
 def learn_route(con, entries, names, t):
-    """Reihenfolge der Halte Xanten -> Duisburg aus einer vollständigen,
-    planmäßigen Abfahrt in Xanten übernehmen (Via-Liste der API)."""
-    du_eva = STATIONS["DU"].partition(":")[2]
+    """Reihenfolge der Halte A -> B aus einer vollständigen, planmäßigen
+    Abfahrt in A übernehmen (Via-Liste der API)."""
+    b_kind, _, b_eva = STATIONS[B].partition(":")
     for e in entries:
         ji, tr = e["journeyInfo"], e["transport"]
         dest = (ji.get("destination") or {}).get("evaNumber")
         via = [v for v in tr.get("via", []) if not v.get("additional")]
-        if dest != du_eva or ji.get("journeyCancelled") or e.get("cancelled") \
+        if (b_kind == "eva" and dest != b_eva) or ji.get("journeyCancelled") or e.get("cancelled") \
                 or ji.get("differingDestination") or len(via) < 2:
             continue
         evas = [e["evaNumber"]] + [v["evaNumber"] for v in via if v["evaNumber"] != dest] + [dest]
@@ -333,9 +365,9 @@ def learn_route(con, entries, names, t):
 
 
 def poll_via(con, n):
-    """Abfahrten an den Zwischenhalten (Alpen, Rheinberg, Moers, ...)."""
+    """Abfahrten an den Zwischenhalten (bei der RB31 z. B. Alpen, Rheinberg, Moers)."""
     rows = con.execute("SELECT eva FROM route ORDER BY pos").fetchall()
-    evas = [r["eva"] for r in rows][1:-1]   # ohne Xanten und Duisburg Hbf
+    evas = [r["eva"] for r in rows][1:-1]   # ohne die Endbahnhöfe
     info = []
     for eva in evas:
         responses = []
@@ -387,8 +419,8 @@ def poll_substitute_stations(con, n, field, label, kind, endpoint):
     since = (n - dt.timedelta(minutes=30)).isoformat(timespec="seconds")
     rows = con.execute(
         f"""SELECT DISTINCT trip_key, {field} AS eva FROM events
-            WHERE {field} IS NOT NULL AND station IN ('XAN','DU')
-              AND last_seen >= ?""", (since,)).fetchall()
+            WHERE {field} IS NOT NULL AND station IN (?, ?)
+              AND last_seen >= ?""", (A, B, since)).fetchall()
     by_eva = {}
     for r in rows:
         by_eva.setdefault(r["eva"], set()).add(r["trip_key"])
@@ -408,7 +440,8 @@ def poll_substitute_stations(con, n, field, label, kind, endpoint):
 def cmd_test(_args):
     n = now()
     out = []
-    fetch_board("departures", STATIONS["XAN"], n, n + dt.timedelta(hours=3), out)
+    fetch_board("departures", STATIONS[A], n, n + dt.timedelta(hours=3), out)
+    print(f"Linie {LINIE['linie']}, Abfahrten {LINIE['a']['name']}, nächste 3 Stunden")
     data = out[0]["data"]
     print("Angefragte Haltestellen:", (data.get("meta") or {}).get("consideredStopPlaces"))
     names = {sp["evaNumber"]: next((x["name"] for x in sp.get("localizedNames", [])), "")
@@ -418,7 +451,7 @@ def cmd_test(_args):
         dest = names.get((e["journeyInfo"].get("destination") or {}).get("evaNumber"), "?")
         print(f"{local(e['timeSchedule'])[11:16]}  {e['timeType']:<8} "
               f"Linie={(tr.get('line') or {}).get('name')!r:<8} {tr.get('journeyDescription')!r:<22} "
-              f"-> {dest:<20} {'RB31 erkannt' if is_rb31(e) else ''}")
+              f"-> {dest:<20} {LINIE['linie'] + ' erkannt' if is_linie(e) else ''}")
 
 
 # ---------------------------------------------------------------- Auswertung
@@ -447,12 +480,13 @@ def trips(con, von=None, bis=None):
         by.setdefault(r["trip_key"], {})[(r["station"], r["kind"])] = r
     out, t_now = [], now()
     for key, ev in by.items():
-        if ("XAN", "dp") in ev:
-            richtung, o, d = "Xanten → Duisburg Hbf", ev.get(("XAN", "dp")), ev.get(("DU", "ar"))
-        elif ("XAN", "ar") in ev:
-            richtung, o, d = "Duisburg Hbf → Xanten", ev.get(("DU", "dp")), ev.get(("XAN", "ar"))
+        if (A, "dp") in ev:
+            hin, o, d = True, ev.get((A, "dp")), ev.get((B, "ar"))
+        elif (A, "ar") in ev:
+            hin, o, d = False, ev.get((B, "dp")), ev.get((A, "ar"))
         else:
-            continue  # Fahrt berührt Xanten nicht
+            continue  # Fahrt berührt Endbahnhof A nicht (z. B. Verstärker nur bis Moers)
+        richtung = richtung_text(hin)
         ref = (o or d)["planned"]
         day = ref[:10]
         if (von and day < von) or (bis and day > bis):
@@ -526,7 +560,7 @@ def trips(con, von=None, bis=None):
             code = "angekommen"
         machine = {
             "trip_key": key, "datum": day,
-            "richtung": "x2d" if richtung.startswith("Xanten") else "d2x",
+            "richtung": "hin" if hin else "rueck",
             "zugnr": any_ev["train_no"],
             "soll_ab": o["planned"] if o else None, "ist_ab": None if (not o or o_c) else o["actual"],
             "versp_ab": dep_delay,
@@ -577,7 +611,7 @@ def trips(con, von=None, bis=None):
 
 def cmd_export(args):
     data = [{k: v for k, v in t.items() if k != "_m"} for t in trips(db(), args.von, args.bis)]
-    out = args.out or f"rb31_{args.von or 'alle'}_{args.bis or 'heute'}.csv"
+    out = args.out or f"{LINIE['id']}_{args.von or 'alle'}_{args.bis or 'heute'}.csv"
     with open(out, "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, fieldnames=list(data[0].keys()) if data else ["Datum"], delimiter=";")
         w.writeheader()
@@ -615,9 +649,10 @@ def cmd_bericht(args):
             print(f"  ≥ 60 Min verspätet:         {sum(x >= 60 for x in d)}")
             print(f"  Ø Ankunftsverspätung:       {sum(d)/len(d):.1f} Min, max. {max(d)} Min")
 
-    print(f"RB31 Xanten ↔ Duisburg Hbf, {data[0]['Datum']} bis {data[-1]['Datum']}")
+    print(f"{LINIE['linie']} {LINIE['a']['name']} ↔ {LINIE['b']['name']}, "
+          f"{data[0]['Datum']} bis {data[-1]['Datum']}")
     stats(data, "Gesamt")
-    for r in ("Xanten → Duisburg Hbf", "Duisburg Hbf → Xanten"):
+    for r in (richtung_text(True), richtung_text(False)):
         rows = [t for t in data if t["Richtung"] == r]
         if rows:
             stats(rows, r)
@@ -672,7 +707,10 @@ def cmd_daten(args):
     write("haltestellen.csv", stops, ["eva", "name"])
     p = con.execute("SELECT COUNT(*) n, SUM(ok=0) f, MIN(ts) a, MAX(ts) b FROM polls").fetchone()
     man = DATA / "raw" / "MANIFEST.sha256"
-    meta = {"erzeugt": now().isoformat(timespec="seconds"), "abrufe": p["n"], "abrufe_fehler": p["f"] or 0,
+    meta = {"linie": {k: LINIE[k] for k in ("id", "linie", "beiname", "betreiber") if k in LINIE}
+            | {"a": LINIE["a"]["name"], "b": LINIE["b"]["name"],
+               "richtungen": {"hin": richtung_text(True), "rueck": richtung_text(False)}},
+            "erzeugt": now().isoformat(timespec="seconds"), "abrufe": p["n"], "abrufe_fehler": p["f"] or 0,
             "erster_abruf": p["a"], "letzter_abruf": p["b"],
             "rohdateien": sum(1 for _ in open(man, encoding="utf-8")) if man.exists() else 0}
     (out / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -694,6 +732,9 @@ def cmd_pruefen(_args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--linie", default=os.environ.get("BM_LINIE"),
+                   help="Linie aus tracker/linien/ (z. B. rb31, re10); Standard: $BM_LINIE")
+    p.add_argument("--daten", help="Datenverzeichnis (Standard: $BM_DATEN/<linie>)")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("test").set_defaults(f=cmd_test)
     sub.add_parser("poll").set_defaults(f=cmd_poll)
@@ -707,6 +748,9 @@ def main():
     dd = sub.add_parser("daten"); dd.set_defaults(f=cmd_daten)
     dd.add_argument("--out", required=True); dd.add_argument("--von"); dd.add_argument("--bis")
     a = p.parse_args()
+    if not a.linie:
+        p.error("--linie fehlt (oder BM_LINIE setzen)")
+    setze_linie(lade_linie(a.linie), a.daten)
     a.f(a)
 
 

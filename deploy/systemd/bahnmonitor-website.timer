@@ -1,5 +1,5 @@
 [Unit]
-Description=RB31-Monitor: Website alle 10 Minuten neu bauen
+Description=Bahnmonitor: Website alle 10 Minuten neu bauen
 
 [Timer]
 # 2 Minuten versetzt, damit nicht alles zur vollen Minute startet

@@ -1,5 +1,5 @@
 [Unit]
-Description=RB31-Monitor: alle 10 Minuten nach neuer Version schauen
+Description=Bahnmonitor: alle 10 Minuten nach neuer Version schauen
 
 [Timer]
 OnBootSec=3min

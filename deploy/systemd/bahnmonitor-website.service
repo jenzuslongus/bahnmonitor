@@ -1,0 +1,7 @@
+[Unit]
+Description=Bahnmonitor: Website neu bauen
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/bahnmonitor.env
+ExecStart=%h/bahnmonitor/auswertung/bauen.sh

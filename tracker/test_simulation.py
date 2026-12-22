@@ -5,10 +5,12 @@ import os
 import sys
 import tempfile
 
-os.environ["RB31_DATA"] = os.environ.get("SIM_DIR") or tempfile.mkdtemp()
+SIM = os.environ.get("SIM_DIR") or tempfile.mkdtemp()
 os.environ["DB_CLIENT_ID"] = os.environ["DB_API_KEY"] = "x"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import rb31_tracker as T  # noqa: E402
+import bahnmonitor as T  # noqa: E402
+
+T.setze_linie(T.lade_linie("rb31"), SIM)
 
 T.time.sleep = lambda s: None
 base = T.now().replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=3)
@@ -108,7 +110,7 @@ for t in T.trips(con):
 
 class A:
     von = bis = None
-    out = os.path.join(os.environ["RB31_DATA"], "x.csv")
+    out = os.path.join(SIM, "x.csv")
 
 
 T.FINAL_AFTER = dt.timedelta(0)
@@ -116,8 +118,8 @@ T.cmd_export(A)
 T.cmd_bericht(A)
 T.cmd_pruefen(None)
 print(con.execute("select count(*) from history").fetchone()[0], "Einträge im Prüfpfad")
-print(sorted(os.listdir(os.path.join(os.environ["RB31_DATA"], "raw"))))
+print(sorted(os.listdir(os.path.join(SIM, "raw"))))
 
-T.cmd_daten(type("A", (), {"out": os.path.join(os.environ["RB31_DATA"], "export"), "von": None, "bis": None}))
+T.cmd_daten(type("A", (), {"out": os.path.join(SIM, "export"), "von": None, "bis": None}))
 for f in ("strecke.csv", "halte.csv", "fahrten.csv", "gruende.csv"):
-    print("==", f); print(open(os.path.join(os.environ["RB31_DATA"], "export", f)).read()[:600])
+    print("==", f); print(open(os.path.join(SIM, "export", f)).read()[:600])

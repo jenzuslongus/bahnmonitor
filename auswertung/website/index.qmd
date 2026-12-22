@@ -1,6 +1,6 @@
 ---
-title: "RB31-Monitor"
-pagetitle: "RB31-Monitor – Wie pünktlich ist die RB31?"
+title: "{{< env BM_LINIE_NAME >}}"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Wie pünktlich ist sie?"
 ---
 
 ```{r}
@@ -11,7 +11,7 @@ source("_setup.R")
 
 ::: {.hero}
 ::: {.hero-text}
-[RB31 Xanten ↔ Duisburg Hbf · letzte 30 Tage (`r zeitraum30`)]{.eyebrow}
+[`r LINIE$linie` `r strecke_text()` · letzte 30 Tage (`r zeitraum30`)]{.eyebrow}
 
 # Nur `r round(100 * k30$anteil_fahrgast)` von 100 Zügen kamen pünktlich an. {.gross}
 

@@ -1,5 +1,6 @@
 # Vorgaben für lokale Builds; bauen.sh setzt die echten Werte
-RB31_COMMIT=lokal
-RB31_STAND=–
-RB31_GEBAUT=–
-RB31_REPO=https://github.com/jenzuslongus/rb31-monitor
+BM_LINIE_NAME=RB31
+BM_COMMIT=lokal
+BM_STAND=–
+BM_GEBAUT=–
+BM_REPO=https://github.com/jenzuslongus/bahnmonitor

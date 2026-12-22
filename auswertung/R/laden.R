@@ -1,5 +1,5 @@
 # Daten laden und aufbereiten ---------------------------------------------
-# Liest den Export von `rb31_tracker.py daten --out <dir>`.
+# Liest den Export von `bahnmonitor.py --linie <id> daten --out <dir>`.
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -35,7 +35,11 @@ FARBEN <- c(
   ausfall    = "#16181D"
 )
 
-RICHTUNG <- c(x2d = "Xanten → Duisburg Hbf", d2x = "Duisburg Hbf → Xanten")
+# Angaben zur Linie; bm_laden() überschreibt sie mit den Werten aus meta.json
+LINIE <- list(id = "rb31", linie = "RB31", beiname = "", betreiber = "RheinRuhrBahn",
+              a = "Xanten", b = "Duisburg Hbf")
+RICHTUNG <- c(hin = "Xanten → Duisburg Hbf", rueck = "Duisburg Hbf → Xanten")
+strecke_text <- function() paste(LINIE$a, "↔", LINIE$b)
 
 # Zuordnung der RIS-Kundengründe zu Verantwortungsbereichen.
 # Grobe Einordnung nach dem gemeldeten Grund, keine amtliche Schuldzuweisung.
@@ -56,11 +60,11 @@ ZUSTAENDIG <- c(
 ZUSTAENDIG_TEXT <- c(
   infra = "Infrastruktur (DB InfraGO)",
   betrieb = "Betriebsablauf",
-  evu = "Betreiber (RheinRuhrBahn)",
+  evu = "Betreiber",
   extern = "Äußere Einflüsse"
 )
 
-rb31_laden <- function(dir) {
+bm_laden <- function(dir) {
   ct <- cols(.default = col_character())
   fahrten <- read_csv(file.path(dir, "fahrten.csv"), col_types = ct, progress = FALSE)
   halte <- read_csv(file.path(dir, "halte.csv"), col_types = ct, progress = FALSE)
@@ -69,6 +73,13 @@ rb31_laden <- function(dir) {
     mutate(pos = as.integer(pos)) |> arrange(pos)
   stopnamen <- read_csv(file.path(dir, "haltestellen.csv"), col_types = ct, progress = FALSE)
   meta <- jsonlite::read_json(file.path(dir, "meta.json"))
+  if (!is.null(meta$linie)) {
+    l <- meta$linie
+    LINIE <<- modifyList(LINIE, l[c("id", "linie", "beiname", "betreiber", "a", "b")[
+      c("id", "linie", "beiname", "betreiber", "a", "b") %in% names(l)]])
+    if (!is.null(l$richtungen)) RICHTUNG <<- c(hin = l$richtungen$hin, rueck = l$richtungen$rueck)
+  }
+  ZUSTAENDIG_TEXT[["evu"]] <<- paste0("Betreiber (", LINIE$betreiber, ")")
 
   # ISO-Zeiten mit Offset, z. B. "2026-12-18T07:01+01:00"
   zt <- function(x) {

@@ -1,0 +1,8 @@
+{
+  "id": "rb31",
+  "linie": "RB31",
+  "beiname": "Der Niederrheiner",
+  "betreiber": "RheinRuhrBahn",
+  "a": {"key": "XAN", "name": "Xanten", "station": "stada:6966", "fenster_min": 300},
+  "b": {"key": "DU", "name": "Duisburg Hbf", "station": "eva:8000086", "fenster_min": 30}
+}

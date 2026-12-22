@@ -1,0 +1,12 @@
+[Unit]
+Description=Bahnmonitor %i: alle 5 Minuten abfragen
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+# Linien nicht genau gleichzeitig abfragen
+RandomizedDelaySec=45
+Persistent=true
+
+[Install]
+WantedBy=timers.target
