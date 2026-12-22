@@ -461,8 +461,9 @@ def trips(con, von=None, bis=None):
             # Zielhalt liegt noch außerhalb des Abfragefensters -> nicht als Lücke werten
             soll = (o or d)["planned"]
             status = "ausstehend" if t_now < iso(soll) + FINAL_AFTER else "unvollständig (Halt nicht erfasst)"
-        elif not d_c and iso(d["actual"] or d["planned"]) > t_now:
-            # Ankunft (laut Prognose) liegt noch in der Zukunft
+        elif not d_c and not o_c and iso(d["actual"] or d["planned"]) > t_now:
+            # Ankunft (laut Prognose) liegt noch in der Zukunft. Steht ein Teilausfall
+            # schon fest (Start oder Ziel fällt aus), bleibt es beim Teilausfall.
             status = "ausstehend"
         elif d_c:
             ende = stops.get(d["differing_destination"] or "", "")

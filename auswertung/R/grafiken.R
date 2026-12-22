@@ -367,10 +367,18 @@ sortierzeit <- function(d, f) {
 
 hhmm <- function(x) ifelse(is.na(x), "–", format(x, "%H:%M"))
 
-tabelle_tag <- function(d, tag) {
+tabelle_tag <- function(d, tag, jetzt = export_zeit(d)) {
   d$fahrten |> filter(datum == tag) |>
     sortierzeit(d, f = _) |>
     arrange(sortierzeit, zugnr) |>
+    # Teilausfälle stehen oft schon vorher fest: dann dazuschreiben, ob der Zug schon fährt
+    mutate(
+      t_ab = if_else(status == "teilausfall_start", coalesce(start_ist, start_soll), coalesce(ist_ab, soll_ab)),
+      t_an = if_else(status == "teilausfall_ziel", coalesce(ende_ist, ende_soll), coalesce(ist_an, soll_an)),
+      offen = status %in% c("teilausfall_start", "teilausfall_ziel") & !is.na(t_an) & t_an > jetzt,
+      zusatz = case_when(!offen ~ "",
+                         !is.na(t_ab) & t_ab > jetzt ~ " · noch nicht abgefahren",
+                         TRUE ~ " · unterwegs")) |>
     transmute(
       Zug = zugnr,
       Richtung = richtung_text,
@@ -383,10 +391,14 @@ tabelle_tag <- function(d, tag) {
         status == "geplant" ~ "noch nicht abgefahren",
         status == "ausgefallen" ~ "ausgefallen",
         status == "ersatzverkehr" ~ "Bus statt Zug",
+        status == "teilausfall_ziel" & offen ~ paste0("endet in ", endete_in,
+                                             ifelse(is.na(versp_ende), "", paste0(" (+", versp_ende, ")"))),
         status == "teilausfall_ziel" ~ paste0("endete in ", endete_in,
                                              ifelse(is.na(versp_ende), "", paste0(" (+", versp_ende, ")"))),
+        status == "teilausfall_start" & offen ~ paste0("beginnt erst in ", startete_in),
         status == "teilausfall_start" ~ paste0("begann erst in ", startete_in),
         TRUE ~ status),
+      Status = paste0(Status, zusatz),
       kat = as.character(kat)
     )
 }
