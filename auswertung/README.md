@@ -46,7 +46,7 @@ Weitere optionale Einstellungen in `~/.config/bahnmonitor.env`:
 
 ```
 BM_ZIELWERT=0.9                     # Zielwert aus dem Verkehrsvertrag als gestrichelte Linie
-BM_URL=bahnmonitor.de               # erscheint auf der Wochenbilanz-Grafik
+BM_URL=niederrhein-bahnmonitor.de   # erscheint auf der Wochenbilanz-Grafik
 BM_ZIEL_WEB=/var/www/bahnmonitor    # fertige Seiten dorthin kopieren
 BM_STRECKE_KM=/pfad/strecke_km.csv  # echte Kilometer statt Fahrzeit (Spalten eva,km)
 QUARTO=/usr/bin/quarto
@@ -64,7 +64,6 @@ Die App liest `~/bahnmonitor-daten/<linie>/<linie>.sqlite` (Verlauf, Rohdateien)
 ## Vor dem Veröffentlichen
 
 - `impressum.qmd` und `datenschutz.qmd` ausfüllen (Platzhalter in eckigen Klammern)
-- `site-url` in `website/_quarto.yml` eintragen
 - Solange zu wenige echte Daten da sind, zeigt die Seite die Hinweisbox nicht: sie erscheint nur bei Testdaten.
   Sinnvoll ist ein Start nach etwa 2–4 Wochen Datensammlung.
 

@@ -9,7 +9,6 @@ lang: de
 
 website:
   title: "Niederrhein-Bahnmonitor"
-  site-url: "https://example.org"   # eigene Adresse eintragen
   navbar:
     background: "#16181D"
     foreground: "#F5F4EF"

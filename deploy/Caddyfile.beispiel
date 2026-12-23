@@ -2,7 +2,7 @@
 	email [DEINE-E-MAIL]
 }
 
-static.252.157.104.178.clients.your-server.de {
+niederrhein-bahnmonitor.de {
 	root * /var/www/bahnmonitor
 	file_server
 	encode zstd gzip
@@ -37,4 +37,9 @@ static.252.157.104.178.clients.your-server.de {
 	# Browser sollen nach jedem Neubau prüfen, ob es neue Seiten/Styles gibt
 	@seite path *.html *.css *.js /
 	header @seite Cache-Control "no-cache"
+}
+
+# www und die alte Hetzner-Adresse auf die Domain umleiten
+www.niederrhein-bahnmonitor.de, static.252.157.104.178.clients.your-server.de {
+	redir https://niederrhein-bahnmonitor.de{uri} permanent
 }
