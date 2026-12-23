@@ -1,9 +1,44 @@
 ---
 title: "Datenschutz"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Datenschutz"
 ---
 
 # Datenschutz {.gross}
 
-Diese Seite verwendet keine Cookies, kein Tracking und lädt keine Inhalte von fremden Servern (auch keine Schriftarten).
+## Verantwortlicher
 
-Beim Aufruf speichert der Webserver technisch notwendige Zugriffsdaten (IP-Adresse, Zeitpunkt, aufgerufene Seite) in Protokolldateien. [DAUER DER SPEICHERUNG, HOSTER, VERANTWORTLICHE PERSON]
+Jens Grüntjes, Bettina-von-Arnim-Ring 16, 63110 Rodgau, <bahntracker@mailbox.org>
+
+## Was beim Besuch dieser Seite passiert
+
+Diese Website ist eine rein statische Seite. Sie verwendet keine Cookies, kein Tracking und keine
+Analysewerkzeuge und lädt keine Inhalte von fremden Servern, auch keine Schriftarten.
+
+Damit die Seite ausgeliefert werden kann, verarbeitet der Webserver beim Aufruf technisch notwendige
+Verbindungsdaten, insbesondere die IP-Adresse des Geräts, Zeitpunkt und die aufgerufene Adresse.
+Diese Daten werden nur für die Dauer der Verbindung verarbeitet. Der Webserver führt keine
+Zugriffsprotokolle. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt
+darin, die Seite technisch bereitzustellen und gegen Angriffe abzusichern.
+
+## Hosting
+
+Der Server steht bei der Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen, in einem
+Rechenzentrum in Deutschland. Hetzner verarbeitet die Daten nur in unserem Auftrag
+(Vertrag zur Auftragsverarbeitung nach Art. 28 DSGVO).
+
+## Kontakt per E-Mail
+
+Wer per E-Mail schreibt, dessen Adresse und Nachricht werden nur zur Beantwortung verwendet und
+danach gelöscht, sofern keine Aufbewahrungspflicht besteht (Art. 6 Abs. 1 lit. f DSGVO).
+
+## Ihre Rechte
+
+Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung und
+Widerspruch (Art. 15–18 und 21 DSGVO). Wenden Sie sich dazu an die oben genannte E-Mail-Adresse.
+Außerdem können Sie sich bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel beim
+Hessischen Beauftragten für Datenschutz und Informationsfreiheit.
+
+## Erhobene Fahrtdaten
+
+Die veröffentlichten Daten beschreiben Zugfahrten (Fahrplan, Ist-Zeiten, Ausfälle, Gründe) und
+enthalten keine personenbezogenen Daten.

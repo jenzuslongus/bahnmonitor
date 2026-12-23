@@ -1,11 +1,21 @@
 ---
 title: "Impressum"
+pagetitle: "{{< env BM_LINIE_NAME >}} – Impressum"
 ---
 
 # Impressum {.gross}
 
-[NAME]  
-[ANSCHRIFT]  
-[E-MAIL]
+Angaben gemäß § 5 DDG
 
-Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV: [NAME, ANSCHRIFT]
+Jens Grüntjes  
+Bettina-von-Arnim-Ring 16  
+63110 Rodgau
+
+E-Mail: <bahntracker@mailbox.org>
+
+Verantwortlich für den Inhalt nach § 18 Abs. 2 MStV:  
+Jens Grüntjes, Bettina-von-Arnim-Ring 16, 63110 Rodgau
+
+Der Niederrhein-Bahnmonitor ist ein privates, unabhängiges und nicht kommerzielles Fahrgastprojekt.
+Er ist kein Angebot der Deutschen Bahn, der DB InfraGO, des VRR oder der Verkehrsunternehmen.
+Die Rohdaten stammen von der DB InfraGO AG (API „OpenBoards“); für ihre Richtigkeit wird keine Gewähr übernommen.

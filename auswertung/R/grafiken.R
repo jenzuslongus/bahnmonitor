@@ -227,18 +227,13 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   # an Moers u. a. kann es Ankunft und Abfahrt geben: je Halt einen Punkt
   h <- h |> mutate(kat = as.character(kat)) |>
     group_by(trip_key, pos) |> arrange(art != "ab", .by_group = TRUE) |> slice(1) |> ungroup()
-  # Fahrende Züge: Farbe nach der Verspätung am zuletzt erreichten Halt
-  # (noch nicht abgefahrene Züge: nach der prognostizierten Verspätung am ersten Halt)
-  laufend <- h |> filter(is.na(kat), !is.na(ist)) |>
-    group_by(trip_key) |>
-    filter(if (any(ist <= jetzt)) ist <= jetzt else ist == min(ist)) |>
-    slice_max(ist, n = 1, with_ties = FALSE) |>
-    summarise(kat_lauf = kat_aus_minuten(as.numeric(difftime(ist, soll, units = "mins"))))
-  h <- h |> left_join(laufend, by = "trip_key") |>
-    mutate(kat = coalesce(kat, kat_lauf, "puenktlich")) |> select(-kat_lauf)
-
+  # Farbe abschnittsweise: jeder Abschnitt zwischen zwei Halten bekommt die Farbe der
+  # Verspätung am Ende des Abschnitts. Holt ein Zug erst kurz vor dem Ziel 20 Minuten auf
+  # sich, ist nur das letzte Stück orange.
+  minuten <- function(ist, soll) as.numeric(difftime(ist, soll, units = "mins"))
   plan <- h |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |> ungroup()
-  ist <- h |> filter(!is.na(ist)) |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |> ungroup()
+  ist <- h |> filter(!is.na(ist)) |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |>
+    ungroup() |> mutate(vk = kat_aus_minuten(minuten(ist, soll)))
 
   # Gefahrener Teil (bis jetzt) und erwarteter Rest; Übergang an der Position "jetzt"
   teile <- ist |> group_by(trip_key) |> group_modify(function(x, k) {
@@ -248,6 +243,8 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
       a <- vor[nrow(vor), ]; b <- nach[1, ]
       w <- as.numeric(difftime(jetzt, a$ist, units = "secs")) / as.numeric(difftime(b$ist, a$ist, units = "secs"))
       p <- a; p$ist <- jetzt; p$y <- a$y + w * (b$y - a$y); p$hier <- TRUE
+      p$soll <- a$soll + w * (b$soll - a$soll)
+      p$vk <- kat_aus_minuten(minuten(p$ist, p$soll))
       vor <- bind_rows(mutate(vor, hier = FALSE), p)
       nach <- bind_rows(p, mutate(nach, hier = FALSE))
     } else {
@@ -255,17 +252,24 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
     }
     bind_rows(mutate(vor, teil = "gefahren"), mutate(nach, teil = "erwartet"))
   }) |> ungroup()
-  gefahren <- teile |> filter(teil == "gefahren")
-  erwartet <- teile |> filter(teil == "erwartet")
+  # Abschnitte: von Punkt i zu Punkt i+1, Farbe = Verspätung bei i+1
+  abschnitte <- teile |> group_by(trip_key, teil) |> arrange(ist, .by_group = TRUE) |>
+    mutate(x0 = lag(ist), y0 = lag(y), s0 = lag(soll)) |>
+    filter(!is.na(x0)) |> ungroup()
+  gefahren <- abschnitte |> filter(teil == "gefahren")
+  erwartet <- abschnitte |> filter(teil == "erwartet")
   position <- teile |> filter(hier, teil == "gefahren")
 
-  # Verspätungsfläche: zwischen Soll- und Ist-Linie jeder Fahrt
-  flaeche <- ist |> group_by(trip_key) |> filter(n() >= 2) |>
-    reframe(kat = first(kat), x = c(soll, rev(ist)), y = c(y, rev(y)))
+  # Verspätungsfläche: je Abschnitt ein Viereck zwischen Soll- und Ist-Linie
+  flaeche <- abschnitte |> mutate(nr = row_number()) |>
+    reframe(nr = rep(nr, each = 4), vk = rep(vk, each = 4),
+            x = as.POSIXct(c(rbind(as.numeric(s0), as.numeric(soll), as.numeric(ist), as.numeric(x0))),
+                           origin = "1970-01-01", tz = TZ),
+            y = c(rbind(y0, y, y, y0)))
   # Markierungen
   enden_pos <- range(st$pos)
   rand <- ist |> group_by(trip_key) |>
-    summarise(kat = first(kat), status = first(status),
+    summarise(status = first(status), k0 = first(vk), k1 = last(vk),
               x0 = first(ist), y0 = first(y), p0 = first(pos),
               x1 = last(ist), y1 = last(y), p1 = last(pos), .groups = "drop")
   start_regulaer <- rand |> filter(p0 %in% enden_pos, x0 <= jetzt)
@@ -279,27 +283,27 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   if (!is.null(bis)) xr[2] <- bis
   g <- ggplot() +
     geom_hline(yintercept = st$y, colour = "#F0EEE7") +
-    geom_polygon(data = flaeche, aes(x, y, group = trip_key, fill = kat), alpha = 0.22)
+    geom_polygon(data = flaeche, aes(x, y, group = nr, fill = vk), alpha = 0.22)
   if (jetzt > xr[1] && jetzt < xr[2])
     g <- g + geom_vline(xintercept = jetzt, colour = TINTE, linewidth = 0.4) +
       annotate("label", x = jetzt, y = min(st$y), label = paste("jetzt", format(jetzt, "%H:%M")),
                vjust = 1.4, size = 3.6, family = SCHRIFT, label.size = 0, fill = TINTE, colour = "#FFFFFF")
   g <- g +
-    geom_path(data = plan, aes(soll, y, group = trip_key, colour = kat),
-              linetype = "22", linewidth = 0.45, alpha = 0.8) +
+    geom_path(data = plan, aes(soll, y, group = trip_key), colour = GRAU,
+              linetype = "22", linewidth = 0.45, alpha = 0.7) +
     geom_path(data = ausgefallen, aes(soll, y, group = trip_key), colour = TINTE,
               linetype = "22", linewidth = 0.9) +
-    geom_path(data = erwartet, aes(ist, y, group = trip_key, colour = kat), linewidth = 1.1,
-              linetype = "42", lineend = "butt") +
-    geom_path(data = gefahren, aes(ist, y, group = trip_key, colour = kat), linewidth = 1.1,
-              lineend = "round") +
-    geom_point(data = start_regulaer, aes(x0, y0, colour = kat), size = 1.8) +
-    geom_point(data = ende_regulaer, aes(x1, y1, colour = kat), size = 1.8) +
+    geom_segment(data = erwartet, aes(x0, y0, xend = ist, yend = y, colour = vk), linewidth = 1.1,
+                 linetype = "42", lineend = "butt") +
+    geom_segment(data = gefahren, aes(x0, y0, xend = ist, yend = y, colour = vk), linewidth = 1.1,
+                 lineend = "round") +
+    geom_point(data = start_regulaer, aes(x0, y0, colour = k0), size = 1.8) +
+    geom_point(data = ende_regulaer, aes(x1, y1, colour = k1), size = 1.8) +
     geom_point(data = start_spaet, aes(x0, y0), shape = 21, fill = GRUND,
                colour = FARBEN[["teil"]], size = 3, stroke = 1.3) +
     geom_point(data = ende_vorzeitig, aes(x1, y1), shape = 4,
                colour = FARBEN[["teil"]], size = 3.4, stroke = 1.6) +
-    geom_point(data = position, aes(ist, y, fill = kat), shape = 21, colour = "#FFFFFF",
+    geom_point(data = position, aes(ist, y, fill = vk), shape = 21, colour = "#FFFFFF",
                size = 4, stroke = 1.2) +
     scale_colour_manual(values = FARBEN, breaks = names(KATEGORIEN)[1:5],
                         labels = KATEGORIEN[1:5], aesthetics = c("colour", "fill")) +
@@ -315,8 +319,8 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
                     axis.text.y = element_text(size = 12, colour = TINTE))
   if (legende) {
     g + labs(caption = paste0(
-      "Gestrichelt dünn: Fahrplan · durchgezogen: gefahren · gestrichelt dick: erwarteter Rest · ",
-      "Fläche: Verspätung\nPunkt = Beginn/Ende · großer Punkt = Zug ist gerade hier · Kreis = begann unterwegs · ",
+      "Farbe je Abschnitt = Verspätung am nächsten Halt · grau gestrichelt: Fahrplan · durchgezogen: gefahren · ",
+      "gestrichelt dick: erwarteter Rest · Fläche: Verspätung\nPunkt = Beginn/Ende · großer Punkt = Zug ist gerade hier · Kreis = begann unterwegs · ",
       "Kreuz = endete vorzeitig · schwarz gestrichelt = ausgefallen"))
   } else {
     g + theme(legend.position = "none", plot.caption = element_blank())
