@@ -15,6 +15,25 @@ static.252.157.104.178.clients.your-server.de {
 	# Alte Adressen aus der Zeit vor dem Umbau (nur RB31) weiter auf die RB31-Seiten leiten
 	@alt path /muster.html /tag.html /ursachen.html /methodik.html /impressum.html /datenschutz.html /downloads/*
 	redir @alt /rb31{uri} permanent
+	# Zugriffsprotokoll nur zur Fehlersuche einschalten (# entfernen, dann caddy validate + reload).
+	# Gekürzte IP-Adressen, keine Browserkennung, nach 7 Tagen gelöscht (so steht es im Datenschutz).
+	# log {
+	# 	output file /var/log/caddy/bahnmonitor.log {
+	# 		roll_size 10MiB
+	# 		roll_keep 7
+	# 		roll_keep_for 168h
+	# 	}
+	# 	format filter {
+	# 		wrap json
+	# 		fields {
+	# 			request>remote_ip ip_mask {
+	# 				ipv4 24
+	# 				ipv6 32
+	# 			}
+	# 			request>headers>User-Agent delete
+	# 		}
+	# 	}
+	# }
 	# Browser sollen nach jedem Neubau prüfen, ob es neue Seiten/Styles gibt
 	@seite path *.html *.css *.js /
 	header @seite Cache-Control "no-cache"

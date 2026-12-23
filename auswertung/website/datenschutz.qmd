@@ -16,8 +16,9 @@ Analysewerkzeuge und lädt keine Inhalte von fremden Servern, auch keine Schrift
 
 Damit die Seite ausgeliefert werden kann, verarbeitet der Webserver beim Aufruf technisch notwendige
 Verbindungsdaten, insbesondere die IP-Adresse des Geräts, Zeitpunkt und die aufgerufene Adresse.
-Diese Daten werden nur für die Dauer der Verbindung verarbeitet. Der Webserver führt keine
-Zugriffsprotokolle. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt
+Diese Daten werden nur für die Dauer der Verbindung verarbeitet. Der Webserver führt im
+Regelbetrieb keine Zugriffsprotokolle. Nur zur Fehlersuche wird vorübergehend ein Protokoll mit
+gekürzten IP-Adressen und ohne Browserkennung geführt; es wird spätestens nach 7 Tagen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO; das berechtigte Interesse liegt
 darin, die Seite technisch bereitzustellen und gegen Angriffe abzusichern.
 
 ## Hosting
