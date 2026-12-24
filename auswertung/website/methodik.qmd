@@ -27,6 +27,20 @@ Bisher `r zahl(d$meta$abrufe)` Abrufe seit `r format(ymd_hms(d$meta$erster_abruf
 - **Betriebstag:** Ein Tag geht von 3 Uhr bis 3 Uhr. Ein Zug, der planmäßig um 00:08 Uhr abfährt, zählt also zum Vortag. Maßgeblich ist die geplante Abfahrt am Startbahnhof, nicht die tatsächliche. In den CSV-Dateien ist `datum` der Betriebstag; alle Zeitangaben enthalten das Kalenderdatum.
 - Eine Fahrt fließt erst in die Statistik ein, wenn ihre geplante Ankunft mehr als 3 Stunden zurückliegt.
 
+## Gemeldete Zeiten und Prognosen {#prognosen}
+
+Die DB kennzeichnet jede Zeit: Entweder hat sie die Abfahrt oder Ankunft als erfolgt gemeldet, oder es ist nur eine Prognose. Nicht für jeden Halt kommt eine echte Meldung. Dann bleibt die letzte Prognose stehen, und die kann falsch sein.
+
+**Beispiel:** Am 21.12.2026 sollte der Zug 26007 der RB31 um 07:01 Uhr in Xanten abfahren. Die DB hat die Abfahrt nie gemeldet, sondern die Prognose immer weiter nach hinten geschoben, zuletzt auf 07:44 Uhr. Um 07:44 Uhr wurde der Zug aber schon in Rheinberg gemeldet, 17 Fahrminuten weiter. Er muss also deutlich früher in Xanten losgefahren sein.
+
+So gehen wir damit um:
+
+- **„ca.“** steht in der Tagesansicht vor jeder Zeit, die nur auf einer Prognose beruht.
+- **„–“** steht dort statt der Abfahrtszeit, wenn spätere Halte zeigen, dass die Prognose nicht stimmen kann.
+- **Widersprüchliche Halte** lassen wir in der Grafik der Tagesansicht und in der Auswertung nach Bahnhöfen weg. Als widersprüchlich gilt ein Halt, wenn der Zug sonst rückwärts in der Zeit oder mehr als doppelt so schnell wie geplant gefahren wäre.
+- **Pünktlichkeit der Fahrten:** Hier zählt nur die Ankunft am Ziel. Überholte Prognosen für die Abfahrt haben darauf keinen Einfluss.
+- **In den CSV-Dateien** steht jede Zeit unverändert so, wie die DB sie geliefert hat. Die Spalten `quelle_ab`, `quelle_an` und `zeitart` nennen die Herkunft: `REAL` = als erfolgt gemeldet, `PREVIEW` = Prognose, `SCHEDULE` = nur Fahrplan.
+
 ## Nachprüfbarkeit
 
 Jede Antwort der Schnittstelle wird unverändert und mit Abrufzeit gespeichert. Für jede gespeicherte Datei wird eine SHA-256-Prüfsumme in ein Verzeichnis geschrieben, das nur fortgeschrieben wird. Damit lässt sich jede Zahl auf dieser Seite bis zur Originalantwort der DB zurückverfolgen.

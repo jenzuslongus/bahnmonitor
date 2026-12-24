@@ -160,7 +160,8 @@ tabelle_verbindungen <- function(f, n_min = 8, top = 10) {
 grafik_bahnhoefe <- function(d) {
   f <- auswertbar(d$fahrten)
   h <- d$halte |>
-    filter(trip_key %in% f$trip_key, art == "ab" | pos %in% range(d$strecke$pos)) |>
+    filter(trip_key %in% f$trip_key, art == "ab" | pos %in% range(d$strecke$pos),
+           !plausibel %in% FALSE) |>   # widersprüchliche Zeiten weglassen, nicht als verspätet zählen
     left_join(select(f, trip_key, richtung, kat), by = "trip_key") |>
     filter(!is.na(pos)) |>
     mutate(versp = as.numeric(difftime(ist, soll, units = "mins")),
@@ -234,7 +235,7 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   minuten <- function(ist, soll) as.numeric(difftime(ist, soll, units = "mins"))
   plan <- h |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |> ungroup()
   ist <- h |> filter(!is.na(ist)) |> group_by(trip_key) |> arrange(soll, .by_group = TRUE) |>
-    ungroup() |> mutate(vk = kat_aus_minuten(minuten(ist, soll)))
+    filter(plausibel) |> ungroup() |> mutate(vk = kat_aus_minuten(minuten(ist, soll)))
 
   # Gefahrener Teil (bis jetzt) und erwarteter Rest; Übergang an der Position "jetzt"
   teile <- ist |> group_by(trip_key) |> group_modify(function(x, k) {
@@ -254,7 +255,8 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
     bind_rows(mutate(vor, teil = "gefahren"), mutate(nach, teil = "erwartet"))
   }) |> ungroup()
   # Abschnitte: von Punkt i zu Punkt i+1, Farbe = Verspätung bei i+1
-  abschnitte <- teile |> group_by(trip_key, teil) |> arrange(ist, .by_group = TRUE) |>
+  # (Reihenfolge der Halte, nicht der Uhrzeit: sonst liefe die Linie bei Widersprüchen rückwärts)
+  abschnitte <- teile |> group_by(trip_key, teil) |> arrange(soll, .by_group = TRUE) |>
     mutate(x0 = lag(ist), y0 = lag(y), s0 = lag(soll)) |>
     filter(!is.na(x0)) |> ungroup()
   gefahren <- abschnitte |> filter(teil == "gefahren")
@@ -267,16 +269,18 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
             x = as.POSIXct(c(rbind(as.numeric(s0), as.numeric(soll), as.numeric(ist), as.numeric(x0))),
                            origin = "1970-01-01", tz = TZ),
             y = c(rbind(y0, y, y, y0)))
-  # Markierungen
-  enden_pos <- range(st$pos)
+  # Markierungen. Kreis und Kreuz nur, wenn die DB den Teilausfall gemeldet hat, nicht schon,
+  # wenn am Rand eine Zeit fehlt oder ein Zug planmäßig unterwegs endet.
+  plan_enden <- plan |> group_by(trip_key) |> summarise(pa = first(pos), pe = last(pos), .groups = "drop")
   rand <- ist |> group_by(trip_key) |>
     summarise(status = first(status), k0 = first(vk), k1 = last(vk),
               x0 = first(ist), y0 = first(y), p0 = first(pos),
-              x1 = last(ist), y1 = last(y), p1 = last(pos), .groups = "drop")
-  start_regulaer <- rand |> filter(p0 %in% enden_pos, x0 <= jetzt)
-  start_spaet <- rand |> filter(!p0 %in% enden_pos, x0 <= jetzt)
-  ende_regulaer <- rand |> filter(p1 %in% enden_pos, x1 <= jetzt)
-  ende_vorzeitig <- rand |> filter(!p1 %in% enden_pos, !status %in% c("ausstehend", "geplant"))
+              x1 = last(ist), y1 = last(y), p1 = last(pos), .groups = "drop") |>
+    left_join(plan_enden, by = "trip_key")
+  start_regulaer <- rand |> filter(p0 == pa, status != "teilausfall_start", x0 <= jetzt)
+  start_spaet <- rand |> filter(status == "teilausfall_start", x0 <= jetzt)
+  ende_regulaer <- rand |> filter(p1 == pe, status != "teilausfall_ziel", x1 <= jetzt)
+  ende_vorzeitig <- rand |> filter(status == "teilausfall_ziel")
   ausgefallen <- plan |> filter(status %in% c("ausgefallen", "ersatzverkehr"))
 
   xr <- range(c(h$soll, h$ist), na.rm = TRUE)
@@ -372,10 +376,13 @@ sortierzeit <- function(d, f) {
 
 hhmm <- function(x) ifelse(is.na(x), "–", format(x, "%H:%M"))
 
+# Ist-Zeit; "ca.", wenn die DB sie nie als erfolgt gemeldet hat (nur Prognose)
+ist_text <- function(ist, quelle) paste0(ifelse(!is.na(ist) & !quelle %in% "REAL", "ca. ", ""), hhmm(ist))
+
 # "Soll → Ist"; liegt die Zeit nach Mitternacht, steht das Kalenderdatum dahinter
-soll_ist <- function(soll, ist, tag) {
+soll_ist <- function(soll, ist, tag, quelle) {
   letzte <- as.Date(coalesce(ist, soll), tz = TZ)
-  paste0(hhmm(soll), " → ", hhmm(ist),
+  paste0(hhmm(soll), " → ", ist_text(ist, quelle),
          ifelse(!is.na(letzte) & letzte > tag, format(letzte, " (%d.%m.)"), ""))
 }
 
@@ -394,8 +401,8 @@ tabelle_tag <- function(d, tag, jetzt = export_zeit(d)) {
     transmute(
       Zug = zugnr,
       Richtung = richtung_text,
-      `Abfahrt Soll → Ist` = soll_ist(soll_ab, ist_ab, tag),
-      `Ankunft Soll → Ist` = soll_ist(soll_an, ist_an, tag),
+      `Abfahrt Soll → Ist` = soll_ist(soll_ab, if_else(ab_ueberholt, as.POSIXct(NA, tz = TZ), ist_ab), tag, quelle_ab),
+      `Ankunft Soll → Ist` = soll_ist(soll_an, ist_an, tag, quelle_an),
       `Verspätung` = ifelse(is.na(versp_an), "–", paste(versp_an, "Min")),
       Status = case_when(
         status == "angekommen" ~ "angekommen",

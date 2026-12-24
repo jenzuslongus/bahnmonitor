@@ -147,7 +147,8 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
         halte.append({"trip_key": key, "eva": EVA[i], "pos": i, "art": art, "quelle_tafel": tafel,
                       "soll": iso(soll), "ist": iso(ist), "zeitart": zeitart, "ausfall": int(cancelled)})
         if k == 0:
-            rec.update(soll_ab=iso(soll), ist_ab=iso(ist), versp_ab=None if cancelled else delays[k])
+            rec.update(soll_ab=iso(soll), ist_ab=iso(ist), versp_ab=None if cancelled else delays[k],
+                       quelle_ab=None if cancelled else zeitart)
         if k == len(order) - 1:
             rec.update(soll_an=iso(soll), ist_an=iso(ist), versp_an=None if cancelled else delays[k],
                        quelle_an=None if cancelled else zeitart)

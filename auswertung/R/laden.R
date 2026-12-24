@@ -64,6 +64,30 @@ ZUSTAENDIG_TEXT <- c(
   extern = "Äußere Einflüsse"
 )
 
+# Welche Ist-Zeiten einer Fahrt passen zusammen? Die DB meldet manchmal Zeiten, die sich
+# widersprechen (Zug wäre in Rheinberg früher als in Alpen). Behalten wird die am besten
+# belegte Folge von Halten, in der die Zeit vorwärts läuft und kein Abschnitt schneller als
+# in der halben Planfahrzeit gefahren wird. Gemeldete Zeiten (REAL) zählen mehr als
+# Prognosen. Der Startbahnhof hat keinen Vorrang: gerade dort bleibt manchmal eine alte
+# Prognose stehen. Eingabe in Reihenfolge der Soll-Zeit.
+plausibel <- function(ist, soll, zeitart) {
+  n <- length(ist)
+  if (n < 2) return(rep(TRUE, n))
+  i <- as.numeric(ist) / 60; s <- as.numeric(soll) / 60
+  gewicht <- ifelse(zeitart %in% "REAL", 3, ifelse(zeitart %in% "PREVIEW", 1, 0.3))
+  if (all(diff(i) >= pmax(0, 0.5 * diff(s) - 1))) return(rep(TRUE, n))   # Normalfall
+  summe <- gewicht; vorher <- rep(NA_integer_, n)
+  for (b in 2:n) for (a in seq_len(b - 1)) {
+    passt <- i[b] - i[a] >= max(0, 0.5 * (s[b] - s[a]) - 1)   # 1 Min Rundung
+    if (passt && summe[a] + gewicht[b] > summe[b]) {
+      summe[b] <- summe[a] + gewicht[b]; vorher[b] <- a
+    }
+  }
+  behalten <- rep(FALSE, n); k <- which.max(summe)
+  while (!is.na(k)) { behalten[k] <- TRUE; k <- vorher[k] }
+  behalten
+}
+
 bm_laden <- function(dir) {
   ct <- cols(.default = col_character())
   fahrten <- read_csv(file.path(dir, "fahrten.csv"), col_types = ct, progress = FALSE)
@@ -119,7 +143,18 @@ bm_laden <- function(dir) {
 
   halte <- halte |>
     mutate(pos = num(pos), soll = zt(soll), ist = zt(ist), ausfall = ausfall == "1") |>
-    left_join(stopnamen, by = "eva")
+    left_join(stopnamen, by = "eva") |>
+    arrange(trip_key, soll, art == "ab") |>
+    group_by(trip_key, bekannt = !is.na(ist)) |>
+    mutate(plausibel = if (bekannt[1]) plausibel(ist, soll, zeitart) else NA) |>
+    ungroup() |> select(-bekannt)
+
+  # Abfahrt am Start: nur eine Prognose, die spätere Meldungen widerlegen?
+  ueberholt <- halte |> filter(art == "ab", !plausibel, zeitart != "REAL") |>
+    distinct(trip_key, soll_ab = soll) |> mutate(ab_ueberholt = TRUE)
+  if (is.null(fahrten$quelle_ab)) fahrten$quelle_ab <- NA_character_
+  fahrten <- fahrten |> left_join(ueberholt, by = c("trip_key", "soll_ab")) |>
+    mutate(ab_ueberholt = coalesce(ab_ueberholt, FALSE))
 
   gruende <- gruende |>
     mutate(code = sprintf("%02d", suppressWarnings(as.integer(code))),

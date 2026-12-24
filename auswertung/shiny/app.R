@@ -125,7 +125,7 @@ server <- function(input, output, session) {
       Betriebstag = format(datum, "%d.%m."), Zug = zugnr,
       Richtung = ifelse(richtung == "hin", paste("→", LINIE$b), paste("→", LINIE$a)),
       `Soll ab` = hhmm(soll_ab),
-      `Ist an` = ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M")),
+      `Ist an` = ist_text(ist_an, quelle_an),
       `Versp.` = versp_an,
       Status = unname(STATUS_TEXT[status]),
       Ort = coalesce(endete_in, startete_in, ""))
@@ -171,7 +171,7 @@ server <- function(input, output, session) {
                 Ist = ifelse(ausfall, "fällt aus", ifelse(is.na(ist), "–", format(ist, "%H:%M"))),
                 `+Min` = ifelse(is.na(ist), NA_character_,
                                sprintf("%+d", as.integer(round(as.numeric(difftime(ist, soll, units = "mins")))))),
-                Quelle = zeitart)
+                Quelle = paste0(coalesce(zeitart, ""), ifelse(plausibel %in% FALSE, " (widersprüchlich)", "")))
     gr <- d$gruende |> filter(trip_key == g$trip_key) |> pull(text) |> unique()
     v <- verlauf()
     man <- manifest(ordner())
@@ -214,7 +214,7 @@ server <- function(input, output, session) {
   output$csv <- downloadHandler(
     filename = function() paste0(input$linie, "_", format(input$zeitraum[1]), "_", format(input$zeitraum[2]), ".csv"),
     content = function(file) {
-      x <- gefiltert() |> select(trip_key, datum, richtung, zugnr, soll_ab, ist_ab, versp_ab, soll_an, ist_an,
+      x <- gefiltert() |> select(trip_key, datum, richtung, zugnr, soll_ab, ist_ab, versp_ab, quelle_ab, soll_an, ist_an,
                                  versp_an, quelle_an, status, endete_in, versp_ende, startete_in, versp_start)
       readr::write_csv2(x, file)
     })

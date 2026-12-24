@@ -14,7 +14,7 @@ tage <- sort(unique(f$datum), decreasing = TRUE)[1:min(7, length(unique(f$datum)
 
 # Die letzten sieben Tage {.gross}
 
-Jede Linie ist ein Zug: oben `r LINIE$a`, unten `r LINIE$b`. Grau gestrichelt der Fahrplan, farbig die tatsächliche Fahrt. Die Farbe wechselt von Abschnitt zu Abschnitt und zeigt die Verspätung am jeweils nächsten Halt: So sieht man, wo ein Zug Zeit verliert. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Züge, die nach Mitternacht abfahren, stehen beim Abend davor (ein Betriebstag geht von 3 Uhr bis 3 Uhr). Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
+Jede Linie ist ein Zug: oben `r LINIE$a`, unten `r LINIE$b`. Grau gestrichelt der Fahrplan, farbig die tatsächliche Fahrt. Die Farbe wechselt von Abschnitt zu Abschnitt und zeigt die Verspätung am jeweils nächsten Halt: So sieht man, wo ein Zug Zeit verliert. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Züge, die nach Mitternacht abfahren, stehen beim Abend davor (ein Betriebstag geht von 3 Uhr bis 3 Uhr). „ca.“ in der Tabelle heißt: Die DB hat die Zeit nur vorhergesagt, nicht als erfolgt gemeldet ([mehr dazu](methodik.qmd#prognosen)). Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
 
 ```{=html}
 <style>
