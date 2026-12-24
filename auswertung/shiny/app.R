@@ -54,7 +54,12 @@ ui <- page_sidebar(
                 c("alle" = "alle", "nur Probleme" = "probleme", "ausgefallen oder Bus" = "ausfall",
                   "Teilausfall" = "teil", "ab 4 Min verspätet" = "spaet", "ab 30 Min verspätet" = "stark")),
     sliderInput("stunden", "Abfahrt zwischen", min = 3, max = 27, value = c(3, 27), step = 1, post = " Uhr"),
-    helpText("24 bis 27 Uhr = Nacht nach dem Betriebstag (0 bis 3 Uhr)"),
+    # intern laufen die Stunden bis 27 (Betriebstag), angezeigt wird die Uhrzeit: 24 -> 0, 27 -> 3
+    tags$script(HTML("$(document).on('shiny:sessioninitialized', function() {
+      var s = $('#stunden').data('ionRangeSlider');
+      if (s) s.update({ prettify: function(n) { return n % 24; } });
+    });")),
+    helpText("Von 3 Uhr bis 3 Uhr am nächsten Morgen (ein Betriebstag)"),
     checkboxInput("werktag", "nur Montag bis Freitag", FALSE),
     downloadButton("csv", "CSV exportieren", class = "btn-warning"),
     actionButton("neu", "Daten neu laden", class = "btn-outline-dark"),
