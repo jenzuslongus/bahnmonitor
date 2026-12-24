@@ -79,19 +79,20 @@ ui <- page_sidebar(
 )
 
 server <- function(input, output, session) {
-  p <- reactive(pfade(input$linie))
+  # nicht "p" nennen: das würde shiny::p() verdecken
+  ordner <- reactive(pfade(input$linie))
   start <- lade(pfade(LINIEN_IDS[1])); start$linie_id <- LINIEN_IDS[1]
   daten <- reactiveVal(start)
   observeEvent(list(input$linie, input$neu), {
     neu <- !identical(isolate(daten())$linie_id, input$linie) || is.null(input$neu) || input$neu == 0
-    d <- lade(p()); d$linie_id <- input$linie
+    d <- lade(ordner()); d$linie_id <- input$linie
     daten(d)
     updateSelectInput(session, "richtung", choices = c("beide" = "", setNames(names(RICHTUNG), RICHTUNG)),
                       selected = isolate(input$richtung))
     if (neu) updateDateRangeInput(session, "zeitraum", start = max(d$fahrten$datum) - 30, end = max(d$fahrten$datum))
   })
 
-  output$quelle <- renderText(paste0("Export: ", p()$export, if (daten()$testdaten) " (TESTDATEN)" else "",
+  output$quelle <- renderText(paste0("Export: ", ordner()$export, if (daten()$testdaten) " (TESTDATEN)" else "",
                                      " · Stand ", daten()$meta$erzeugt))
 
   gefiltert <- reactive({
@@ -151,8 +152,8 @@ server <- function(input, output, session) {
 
   verlauf <- reactive({
     g <- gewaehlt()
-    if (is.null(g) || !file.exists(p()$db)) return(NULL)
-    con <- dbConnect(RSQLite::SQLite(), p()$db, flags = RSQLite::SQLITE_RO)
+    if (is.null(g) || !file.exists(ordner()$db)) return(NULL)
+    con <- dbConnect(RSQLite::SQLite(), ordner()$db, flags = RSQLite::SQLITE_RO)
     on.exit(dbDisconnect(con))
     dbGetQuery(con, "SELECT h.ts, h.station, h.kind, h.actual, h.time_type, h.cancelled,
                             h.destination_cancelled, h.raw_file, e.planned
@@ -173,7 +174,7 @@ server <- function(input, output, session) {
                 Quelle = zeitart)
     gr <- d$gruende |> filter(trip_key == g$trip_key) |> pull(text) |> unique()
     v <- verlauf()
-    man <- manifest(p())
+    man <- manifest(ordner())
     tagList(
       tags$h6("Halte"),
       renderTable(halte, striped = TRUE, spacing = "xs", na = "–"),
@@ -198,8 +199,8 @@ server <- function(input, output, session) {
   output$roh <- downloadHandler(
     filename = function() basename(input$rohdatei),
     content = function(file) {
-      pfad <- normalizePath(file.path(p()$data, input$rohdatei), mustWork = TRUE)
-      stopifnot(startsWith(pfad, normalizePath(file.path(p()$data, "raw"))))
+      pfad <- normalizePath(file.path(ordner()$data, input$rohdatei), mustWork = TRUE)
+      stopifnot(startsWith(pfad, normalizePath(file.path(ordner()$data, "raw"))))
       file.copy(pfad, file)
     })
 
