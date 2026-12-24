@@ -146,6 +146,10 @@ def trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende):
         tafel = {0: "A", len(ROUTE) - 1: "B"}.get(i, "VIA")
         halte.append({"trip_key": key, "eva": EVA[i], "pos": i, "art": art, "quelle_tafel": tafel,
                       "soll": iso(soll), "ist": iso(ist), "zeitart": zeitart, "ausfall": int(cancelled)})
+        if cut_end is not None and k == cut_end and not cancelled:
+            # wie in echten Daten: am vorzeitigen Endbahnhof gibt es zusätzlich die ausgefallene Abfahrt
+            halte.append({"trip_key": key, "eva": EVA[i], "pos": i, "art": "ab", "quelle_tafel": "VIA",
+                          "soll": iso(soll), "ist": None, "zeitart": "SCHEDULE", "ausfall": 1})
         if k == 0:
             rec.update(soll_ab=iso(soll), ist_ab=iso(ist), versp_ab=None if cancelled else delays[k],
                        quelle_ab=None if cancelled else zeitart)

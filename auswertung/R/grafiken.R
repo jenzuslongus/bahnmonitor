@@ -228,7 +228,9 @@ grafik_bildfahrplan <- function(d, tag, von = NULL, bis = NULL, jetzt = export_z
   if (!nrow(h)) return(NULL)
   # an Moers u. a. kann es Ankunft und Abfahrt geben: je Halt einen Punkt
   h <- h |> mutate(kat = as.character(kat)) |>
-    group_by(trip_key, pos) |> arrange(art != "ab", .by_group = TRUE) |> slice(1) |> ungroup()
+    # Endet ein Zug vorzeitig, ist dort die Abfahrt ausgefallen, die Ankunft aber gemeldet:
+    # dann zählt die Zeile mit Ist-Zeit.
+    group_by(trip_key, pos) |> arrange(is.na(ist), art != "ab", .by_group = TRUE) |> slice(1) |> ungroup()
   # Farbe abschnittsweise: jeder Abschnitt zwischen zwei Halten bekommt die Farbe der
   # Verspätung am Ende des Abschnitts. Holt ein Zug erst kurz vor dem Ziel 20 Minuten auf
   # sich, ist nur das letzte Stück orange.
