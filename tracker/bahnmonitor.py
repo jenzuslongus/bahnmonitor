@@ -47,6 +47,7 @@ DATEN_BASIS = Path(os.environ.get("BM_DATEN", Path.home() / "bahnmonitor-daten")
 LOOKBACK = dt.timedelta(hours=4)      # Fenster rückwärts: fängt Endstände und Lücken ab
 LOOKAHEAD = dt.timedelta(hours=1)
 VIA_ENABLED = os.environ.get("BM_ZWISCHENHALTE", "1") != "0"
+TAGESWECHSEL = dt.timedelta(hours=3)  # Betriebstag wechselt um 3 Uhr, nicht um Mitternacht
 FINAL_AFTER = dt.timedelta(hours=3)   # Fahrt gilt 3 h nach Soll-Ankunft als abgeschlossen
 RAW_FULL = os.environ.get("BM_RAW_FULL") == "1"
 
@@ -473,6 +474,17 @@ def erster_zwischenhalt(ev):
     return (kand[0][1], kand[0][2]) if kand else (None, None)
 
 
+def betriebstag(key, ersatz):
+    """Betriebstag einer Fahrt: Kalendertag der planmäßigen Abfahrt am Startbahnhof, wobei
+    Fahrten vor 3 Uhr noch zum Vortag zählen (ein Zug um 00:08 gehört zum Abend davor).
+    key: Fahrt-Schlüssel "<Zugnr>@<Soll-Startzeit>", ersatz: Soll-Zeit, falls die Startzeit fehlt."""
+    try:
+        start = iso(key.partition("@")[2])
+    except ValueError:
+        start = None
+    return ((start or iso(ersatz)) - TAGESWECHSEL).date().isoformat()
+
+
 def trips(con, von=None, bis=None):
     stops = {r["eva"]: r["name"] for r in con.execute("SELECT * FROM stops")}
     by = {}
@@ -488,7 +500,7 @@ def trips(con, von=None, bis=None):
             continue  # Fahrt berührt Endbahnhof A nicht (z. B. Verstärker nur bis Moers)
         richtung = richtung_text(hin)
         ref = (o or d)["planned"]
-        day = ref[:10]
+        day = betriebstag(key, ref)
         if (von and day < von) or (bis and day > bis):
             continue
         any_ev = o or d
@@ -580,7 +592,8 @@ def trips(con, von=None, bis=None):
         }
         out.append({
             "_m": machine,
-            "Datum": day,
+            "Betriebstag": day,
+            "Datum": ref[:10],   # Kalendertag der Soll-Abfahrt (ohne Abfahrt: der Soll-Ankunft)
             "Richtung": richtung,
             "Zug": zugname(any_ev),
             "Abfahrt Soll": o["planned"][11:16] if o else "",
@@ -605,7 +618,8 @@ def trips(con, von=None, bis=None):
             "Abgeschlossen": "ja" if final else "nein",
             "Fahrt-Schlüssel": key,
         })
-    out.sort(key=lambda x: (x["Datum"], x["Abfahrt Soll"] or x["Ankunft Soll"]))
+    # nach vollständigem Zeitpunkt sortieren, damit Fahrten nach Mitternacht am Ende ihres Tages stehen
+    out.sort(key=lambda x: (x["Betriebstag"], x["_m"]["soll_ab"] or x["_m"]["soll_an"]))
     return out
 
 
@@ -613,7 +627,7 @@ def cmd_export(args):
     data = [{k: v for k, v in t.items() if k != "_m"} for t in trips(db(), args.von, args.bis)]
     out = args.out or f"{LINIE['id']}_{args.von or 'alle'}_{args.bis or 'heute'}.csv"
     with open(out, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=list(data[0].keys()) if data else ["Datum"], delimiter=";")
+        w = csv.DictWriter(f, fieldnames=list(data[0].keys()) if data else ["Betriebstag"], delimiter=";")
         w.writeheader()
         w.writerows(data)
     print(f"{len(data)} Fahrten -> {out}")
@@ -650,7 +664,7 @@ def cmd_bericht(args):
             print(f"  Ø Ankunftsverspätung:       {sum(d)/len(d):.1f} Min, max. {max(d)} Min")
 
     print(f"{LINIE['linie']} {LINIE['a']['name']} ↔ {LINIE['b']['name']}, "
-          f"{data[0]['Datum']} bis {data[-1]['Datum']}")
+          f"Betriebstage {data[0]['Betriebstag']} bis {data[-1]['Betriebstag']}")
     stats(data, "Gesamt")
     for r in (richtung_text(True), richtung_text(False)):
         rows = [t for t in data if t["Richtung"] == r]

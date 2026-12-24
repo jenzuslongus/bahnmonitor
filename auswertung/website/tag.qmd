@@ -14,7 +14,7 @@ tage <- sort(unique(f$datum), decreasing = TRUE)[1:min(7, length(unique(f$datum)
 
 # Die letzten sieben Tage {.gross}
 
-Jede Linie ist ein Zug: oben `r LINIE$a`, unten `r LINIE$b`. Grau gestrichelt der Fahrplan, farbig die tatsächliche Fahrt. Die Farbe wechselt von Abschnitt zu Abschnitt und zeigt die Verspätung am jeweils nächsten Halt: So sieht man, wo ein Zug Zeit verliert. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
+Jede Linie ist ein Zug: oben `r LINIE$a`, unten `r LINIE$b`. Grau gestrichelt der Fahrplan, farbig die tatsächliche Fahrt. Die Farbe wechselt von Abschnitt zu Abschnitt und zeigt die Verspätung am jeweils nächsten Halt: So sieht man, wo ein Zug Zeit verliert. Bei Zügen, die gerade fahren, zeigt ein großer Punkt die aktuelle Position; der restliche Weg laut Prognose ist dick gestrichelt. Die Fläche zwischen beiden Linien ist die Verspätung. Ein Kreuz zeigt, wo ein Zug vorzeitig endete, ein Kreis, wo er erst unterwegs begann. Züge, die nach Mitternacht abfahren, stehen beim Abend davor (ein Betriebstag geht von 3 Uhr bis 3 Uhr). Die Grafik lässt sich seitlich verschieben, die Haltestellen bleiben dabei stehen.
 
 ```{=html}
 <style>
@@ -65,16 +65,25 @@ for (i in seq_along(tage)) {
       if ((n_offen <- sum(ft$status %in% c("ausstehend", "geplant"))) > 0)
         sprintf('<span class="chip hell">%d unterwegs oder noch nicht abgefahren</span>', n_offen),
       "</p>\n\n")
-  # Ganzer Betriebstag in einer Zeile, immer gleicher Ausschnitt. Haltenamen als eigenes
+  # Ganzer Betriebstag in einer Zeile: 04:30 bis 01:15, bei früheren/späteren Zügen entsprechend mehr. Haltenamen als eigenes
   # Bild links daneben, damit sie beim seitlichen Scrollen stehen bleiben.
   von <- as.POSIXct(paste(t, "04:30"), tz = TZ)
   bis <- as.POSIXct(paste(t + 1, "01:15"), tz = TZ)
+  ht <- d$halte |> filter(trip_key %in% ft$trip_key)
+  zeiten <- c(ht$soll, ht$ist)
+  zeiten <- zeiten[!is.na(zeiten)]
+  breite <- 22 / as.numeric(difftime(bis, von, units = "hours"))   # Zoll je Stunde
+  if (length(zeiten)) {
+    von <- min(von, zeiten)
+    bis <- min(max(bis, zeiten), as.POSIXct(paste(t + 1, "06:00"), tz = TZ))
+  }
+  breite <- breite * as.numeric(difftime(bis, von, units = "hours"))
   g <- grafik_bildfahrplan(d, t, von = von, bis = bis, legende = FALSE)
   if (!is.null(g)) {
     dir.create("bilder", showWarnings = FALSE)
     # Höhe wächst mit der Zahl der Halte (RB31: 9 Halte, RE10: 14)
     hoehe <- max(5, 1.2 + 0.42 * nrow(strecke_lage(d)))
-    b <- bildfahrplan_bilder(g, file.path("bilder", paste0("tag-", t)), breite = 22, hoehe = hoehe)
+    b <- bildfahrplan_bilder(g, file.path("bilder", paste0("tag-", t)), breite = breite, hoehe = hoehe)
     letzte <- suppressWarnings(max(d$halte$ist[d$halte$trip_key %in% ft$trip_key & d$halte$ist <= export_zeit(d)], na.rm = TRUE))
     anteil <- if (i == 1 && is.finite(letzte))
       as.numeric(difftime(letzte, von, units = "mins")) / as.numeric(difftime(bis, von, units = "mins")) else NA

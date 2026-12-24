@@ -53,7 +53,8 @@ ui <- page_sidebar(
     selectInput("status", "Status",
                 c("alle" = "alle", "nur Probleme" = "probleme", "ausgefallen oder Bus" = "ausfall",
                   "Teilausfall" = "teil", "ab 4 Min verspätet" = "spaet", "ab 30 Min verspätet" = "stark")),
-    sliderInput("stunden", "Abfahrt zwischen", min = 4, max = 24, value = c(4, 24), step = 1, post = " Uhr"),
+    sliderInput("stunden", "Abfahrt zwischen", min = 3, max = 27, value = c(3, 27), step = 1, post = " Uhr"),
+    helpText("24 bis 27 Uhr = Nacht nach dem Betriebstag (0 bis 3 Uhr)"),
     checkboxInput("werktag", "nur Montag bis Freitag", FALSE),
     downloadButton("csv", "CSV exportieren", class = "btn-warning"),
     actionButton("neu", "Daten neu laden", class = "btn-outline-dark"),
@@ -120,7 +121,7 @@ server <- function(input, output, session) {
 
   tabelle <- reactive({
     gefiltert() |> transmute(
-      Datum = format(datum, "%d.%m."), Zug = zugnr,
+      Betriebstag = format(datum, "%d.%m."), Zug = zugnr,
       Richtung = ifelse(richtung == "hin", paste("→", LINIE$b), paste("→", LINIE$a)),
       `Soll ab` = hhmm(soll_ab),
       `Ist an` = ifelse(is.na(ist_an), "–", format(ist_an, "%H:%M")),

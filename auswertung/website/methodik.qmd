@@ -24,6 +24,7 @@ Bisher `r zahl(d$meta$abrufe)` Abrufe seit `r format(ymd_hms(d$meta$erster_abruf
 - **Offizielle Lesart:** Grundlage sind nur die Züge, die ihr Ziel erreicht haben. Ausfälle werden dabei getrennt erfasst.
 - Als Ist-Zeit gilt die von der DB als erfolgt gemeldete Zeit. Fehlt diese Meldung, gilt die letzte Prognose vor der Ankunft.
 - An Zwischenhalten wird die Abfahrt erfasst.
+- **Betriebstag:** Ein Tag geht von 3 Uhr bis 3 Uhr. Ein Zug, der planmäßig um 00:08 Uhr abfährt, zählt also zum Vortag. Maßgeblich ist die geplante Abfahrt am Startbahnhof, nicht die tatsächliche. In den CSV-Dateien ist `datum` der Betriebstag; alle Zeitangaben enthalten das Kalenderdatum.
 - Eine Fahrt fließt erst in die Statistik ein, wenn ihre geplante Ankunft mehr als 3 Stunden zurückliegt.
 
 ## Nachprüfbarkeit

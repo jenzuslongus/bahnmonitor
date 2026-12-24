@@ -64,10 +64,11 @@ def main():
         deps = [(4, 58), (5, 58)] + [(h, L["hin"]) for h in range(7, 24)]
         if wd < 5:
             deps += [(6, 23), (7, 23)]
-        back = [(h, L["rueck"]) for h in range(5, 24)] + ([(6, 40), (7, 40)] if wd < 5 else [])
+        back = [(h, L["rueck"]) for h in range(5, 24)] + [(0, 8)] + ([(6, 40), (7, 40)] if wd < 5 else [])
         for richtung, plan in (("hin", deps), ("rueck", back)):
             for hh, mm in sorted(plan):
-                start = dt.datetime.combine(d, dt.time(hh, mm), TZ)
+                # Abfahrten vor 3 Uhr gehören zum Betriebstag d, liegen aber am Kalendertag danach
+                start = dt.datetime.combine(d + dt.timedelta(days=hh < 3), dt.time(hh, mm), TZ)
                 if start > jetzt + dt.timedelta(hours=1):
                     continue
                 trip(rnd, d, richtung, start, jetzt, fahrten, halte, gruende)

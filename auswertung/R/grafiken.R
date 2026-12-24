@@ -128,6 +128,7 @@ grafik_stunden <- function(f) {
     summarise(wert = mean(kat != "puenktlich"), n = n(), .groups = "drop") |>
     mutate(tag = factor(tag, 1:7, c("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")))
   ggplot(d, aes(factor(stunde), tag, fill = wert)) +
+    scale_x_discrete(labels = function(x) as.integer(x) %% 24) +
     geom_tile(colour = GRUND, linewidth = 1) +
     scale_fill_gradientn(colours = SKALA_SCHLECHT, limits = c(0, 1), labels = percent_format(),
                          name = NULL) +
@@ -371,6 +372,13 @@ sortierzeit <- function(d, f) {
 
 hhmm <- function(x) ifelse(is.na(x), "–", format(x, "%H:%M"))
 
+# "Soll → Ist"; liegt die Zeit nach Mitternacht, steht das Kalenderdatum dahinter
+soll_ist <- function(soll, ist, tag) {
+  letzte <- as.Date(coalesce(ist, soll), tz = TZ)
+  paste0(hhmm(soll), " → ", hhmm(ist),
+         ifelse(!is.na(letzte) & letzte > tag, format(letzte, " (%d.%m.)"), ""))
+}
+
 tabelle_tag <- function(d, tag, jetzt = export_zeit(d)) {
   d$fahrten |> filter(datum == tag) |>
     sortierzeit(d, f = _) |>
@@ -386,8 +394,8 @@ tabelle_tag <- function(d, tag, jetzt = export_zeit(d)) {
     transmute(
       Zug = zugnr,
       Richtung = richtung_text,
-      `Abfahrt Soll → Ist` = paste(hhmm(soll_ab), "→", hhmm(ist_ab)),
-      `Ankunft Soll → Ist` = paste(hhmm(soll_an), "→", hhmm(ist_an)),
+      `Abfahrt Soll → Ist` = soll_ist(soll_ab, ist_ab, tag),
+      `Ankunft Soll → Ist` = soll_ist(soll_an, ist_an, tag),
       `Verspätung` = ifelse(is.na(versp_an), "–", paste(versp_an, "Min")),
       Status = case_when(
         status == "angekommen" ~ "angekommen",

@@ -95,13 +95,14 @@ bm_laden <- function(dir) {
 
   fahrten <- fahrten |>
     mutate(
-      datum = as.Date(datum),
+      datum = as.Date(datum),   # Betriebstag: Fahrten vor 3 Uhr zählen zum Vortag (macht der Tracker)
       across(c(soll_ab, ist_ab, soll_an, ist_an, ende_soll, ende_ist, start_soll, start_ist), zt),
       across(c(versp_ab, versp_an, versp_ende, versp_start), num),
       abgeschlossen = abgeschlossen == "1",
       richtung_text = unname(RICHTUNG[richtung]),
       abfahrt_hhmm = format(soll_ab, "%H:%M"),
-      stunde = hour(soll_ab),
+      # Stunde im Betriebstag: 00:08 Uhr nach Mitternacht ist Stunde 24
+      stunde = hour(soll_ab) + 24 * as.integer(as.Date(soll_ab, tz = TZ) - datum),
       wochentag = wday(datum, week_start = 1),
       werktag = wochentag <= 5,
       kat = case_when(

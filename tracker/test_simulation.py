@@ -123,3 +123,16 @@ print(sorted(os.listdir(os.path.join(SIM, "raw"))))
 T.cmd_daten(type("A", (), {"out": os.path.join(SIM, "export"), "von": None, "bis": None}))
 for f in ("strecke.csv", "halte.csv", "fahrten.csv", "gruende.csv"):
     print("==", f); print(open(os.path.join(SIM, "export", f)).read()[:600])
+
+# Betriebstag: Fahrten vor 3 Uhr zählen zum Vortag, maßgeblich ist die Soll-Startzeit
+for _key, _soll in {
+    "21474@2026-12-23T00:08:00+01:00": "2026-12-22",
+    "21474@2026-12-22T23:08:00Z": "2026-12-22",
+    "26041@2026-12-22T23:58:00+01:00": "2026-12-22",
+    "1@2026-12-23T02:59:00+01:00": "2026-12-22",
+    "1@2026-12-23T03:00:00+01:00": "2026-12-23",
+    "1@2026-03-29T00:10:00+01:00": "2026-03-28",   # Nacht der Zeitumstellung
+    "1@None": "2026-12-22",
+}.items():
+    assert T.betriebstag(_key, "2026-12-23T00:55:00+01:00") == _soll, _key
+print("Betriebstag: ok")

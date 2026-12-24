@@ -53,6 +53,10 @@ Die CSV ist semikolongetrennt und UTF-8 mit BOM, öffnet also direkt in Excel/Li
 Eine Fahrt gilt 3 Stunden nach der Soll-Ankunft als abgeschlossen. Der Bericht zählt nur
 abgeschlossene Fahrten. „Pünktlich“ heißt im Bericht: weniger als 6 Minuten Verspätung (DB-Definition).
 
+**Betriebstag:** Ein Tag geht von 3 bis 3 Uhr. Eine Fahrt mit Soll-Abfahrt um 00:08 zählt zum Vortag
+(`TAGESWECHSEL` in `bahnmonitor.py`). `--von`/`--bis` meinen Betriebstage. In der Export-CSV steht in
+„Betriebstag“ dieser Tag und in „Datum“ das Kalenderdatum der Soll-Abfahrt.
+
 Endet ein Zug vorzeitig, fragt der Tracker zusätzlich die Ankunftstafel dieses Bahnhofs ab.
 Die Spalten **„Endete in“, „Ankunft dort Soll/Ist“ und „Verspätung dort (Min)“** zeigen dann,
 wann der Zug den tatsächlichen Endbahnhof erreicht hat. Das klappt für Fahrten, die beim Abruf
