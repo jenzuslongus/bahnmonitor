@@ -10,6 +10,7 @@ lang: de
 website:
   title: "Niederrhein-Bahnmonitor"
   navbar:
+    logo-href: ../index.html   # Titel führt zur Startseite mit allen Linien
     background: "#16181D"
     foreground: "#F5F4EF"
     left:
